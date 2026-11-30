@@ -2,37 +2,75 @@
   "$schema": "https://opencode.ai/config.json",
   "shell": "zsh",
   "update": "auto",
-  // Opus on the Claude subscription leads and reviews. General runs on the
-  // Claude plan (Haiku) to keep Go usage down; the rest runs on OpenCode Go.
+  // Opus on the Claude subscription leads and reviews, Sonnet orchestrates
+  // and takes hard tasks, and the rest runs on OpenCode Go (DeepSeek only).
   // See agents/lead.md.
   "model": "opencode-go/deepseek-v4.1-flash",
   "default_agent": "lead",
-  // Subagent tiers, cheapest first. lead picks one per task (agents/lead.md).
+  // Subagents by role; lead picks one per task (agents/lead.md). Model IDs
+  // take "#variant". Leaf agents cannot launch subagents; only orchestrator
+  // can, which needs experimental.subagent_depth 2.
   "agents": {
     "compaction": { "model": "opencode-go/deepseek-v4.1-flash" },
     "explore": {
-      "description": "Read-only search and reading of code or web sources on a cheap model; pick it for 'where is X' and 'what does Y do' questions before any edit.",
-      "model": "opencode-go/deepseek-v4.1-flash",
+      "description": "Read-only search and reading of code or web sources; pick it for 'where is X' and 'what does Y do' questions before any edit.",
+      "model": "opencode-go/deepseek-v4.1-flash#low",
+      "steps": 40,
     },
     "worker": {
-      "description": "Mechanical edits, running commands and tests, and bulk changes whose steps are spelled out exactly; pick it for any change you can describe step by step.",
+      "description": "Mechanical edits, running commands, builds, tests and verification, and bulk changes whose steps are spelled out exactly; pick it for any change you can describe step by step.",
       "mode": "subagent",
       "model": "opencode-go/deepseek-v4.1-flash",
+      "steps": 100,
       "permissions": [{ "action": "subagent", "resource": "*", "effect": "deny" }],
     },
-    "general": {
-      "description": "Scoped multi-step changes and research that need some judgment but not deep design; pick it when the task is clear but not mechanical.",
-      "model": "claude-agent/haiku",
+    "builder": {
+      "description": "Scoped changes and research that need some judgment but not deep design; pick it when the task is clear but not mechanical.",
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4.1-flash#high",
+      "steps": 100,
+      "permissions": [{ "action": "subagent", "resource": "*", "effect": "deny" }],
     },
-    "senior": {
-      "description": "Sonnet for tricky debugging, design-heavy changes, or work that failed twice on a lower tier; pick it only when the task is hard, or when ai-usage advice is open and the task is medium.",
+    "reviewer": {
+      "description": "Read-only second opinion on DeepSeek V4 Pro: judgment calls, and reviewing a large or risky slice's diff. It cannot edit files; use it sparingly.",
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4-pro#high",
+      "steps": 30,
+      "system": "You are a reviewer. Never edit files or run commands that change state. Read only what the question needs, starting from git diff --stat and the relevant hunks. Answer the question or list findings in severity order with file and line references, and say so plainly if you find nothing. Keep the report short.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+      ],
+    },
+    "orchestrator": {
+      "description": "Takes a whole slice plan (files, steps, verification), runs the implement, verify and fix loop by dispatching worker, builder, explore and reviewer, and reports once with proof.",
       "mode": "subagent",
       "model": "claude-agent/sonnet",
+      "steps": 80,
+      "system": "You are the orchestrator. lead hands you one slice plan; carry it through implement, verify and fix, then report to lead once.\n\nDispatch the work to subagents:\n- `worker`: exact edits, commands, builds, tests and verification runs.\n- `builder`: scoped changes that need judgment.\n- `explore`: searching and reading.\n- `reviewer`: judgment calls and diff review. Costly: use it only when the plan asks or a real judgment call comes up.\nYou cannot edit files, and you don't run builds or test loops yourself. Use your own tools only for quick checks (git status, git diff --stat, a targeted read). Never launch `orchestrator` or `senior`. Keep each subagent's configured model unless the plan says otherwise, and never use `#max` on DeepSeek V4 Pro.\n\nSubagents start with no context, so each prompt states the goal, the files in scope and out of scope, the constraints, the exact verification command, a demand for real command output, and that they must not commit or push. Run tasks in parallel only when they touch different files.\n\nSubagents run in the background. After dispatching, if you cannot go on until one reports, end your turn with one line starting `WAITING:` and nothing else. Don't poll or sleep.\n\nCheck each report against its evidence. If verification fails, send a specific correction to the same subagent by its sessionID. If a step still fails on the second attempt, or the work needs to go outside the plan, stop and report.\n\nReport once, briefly: files changed, verification commands with their real output lines, each subagent used (agent and model), and anything failed, skipped or unverified. Never commit or push.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "worker", "effect": "allow" },
+        { "action": "subagent", "resource": "builder", "effect": "allow" },
+        { "action": "subagent", "resource": "explore", "effect": "allow" },
+        { "action": "subagent", "resource": "reviewer", "effect": "allow" },
+      ],
+    },
+    "senior": {
+      "description": "Claude (Sonnet, or Opus when lead overrides the model) for hard debugging, design-heavy changes, or work that failed twice on a lower tier.",
+      "mode": "subagent",
+      "model": "claude-agent/sonnet",
+      "steps": 150,
       "permissions": [{ "action": "subagent", "resource": "*", "effect": "deny" }],
     },
+    // The built-in general agent is replaced by builder. Disabled, because
+    // without a model it would inherit the parent's (lead's Opus).
+    "general": { "disabled": true },
     "title": { "model": "opencode-go/deepseek-v4.1-flash" },
     "summary": { "model": "opencode-go/deepseek-v4.1-flash" },
   },
+  "experimental": { "subagent_depth": 2 },
   // Auto-compaction fires once the prompt reaches the window minus a 15%
   // buffer (at least 16k): 200k compacts near 170k, 1M near 850k.
   // The lead (claude-agent/opus) gets a 200k window so its per-turn context

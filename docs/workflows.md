@@ -135,11 +135,12 @@ unclear; update it when workflows change.
   makes edits through subagents, and its shell allows git and read-only commands
   and asks before anything else. That limit prevents accidents; it is not a
   security boundary.
-- **Models**: subagents are tiered (see Subagent tiers below). The global default (so `build` and `plan`),
-  compaction, title, and summary run on `opencode-go/deepseek-v4.1-flash`.
-  `/models` still overrides a session's model. Use `opencode-go/`, not
-  `opencode/`, which is pay-as-you-go. If Console is signed out, subagents fail
-  with `Reconnect OpenCode Console to continue`; fix it with `opencode auth login`.
+- **Models**: subagents have roles (see Agents and models below). The global
+  default (so `build` and `plan`), compaction, title, and summary run on
+  `opencode-go/deepseek-v4.1-flash`. `/models` still overrides a session's
+  model. Use `opencode-go/`, not `opencode/`, which is pay-as-you-go. If
+  Console is signed out, subagents fail with `Reconnect OpenCode Console to
+  continue`; fix it with `opencode auth login`.
 - **One long thread per project is fine**: lead (`claude-agent/opus`,
   `limit.context` 200k) compacts near 170k (window minus 15%, at least 16k), and
   Opus subagents use the alias `claude-agent/opus-long` (`modelID: "opus"`, 1M
@@ -149,22 +150,45 @@ unclear; update it when workflows change.
   agent, which is why the alias exists. Config changes apply after
   `opencode api post /api/location/reload -H "x-opencode-directory:<dir>"`
   (no restart).
-- **Subagent tiers**: `explore` (read-only search, DeepSeek Flash), `worker`
-  (mechanical edits, commands, tests; DeepSeek Flash), `general` (scoped
-  changes; Haiku through the Claude Agent provider, i.e. the Claude plan),
-  `senior` (hard debugging or design; Sonnet on the Claude plan). lead picks
-  the cheapest tier that fits and follows `ai-usage` advice. Go Haiku cost
-  about 11x DeepSeek per request against Go's limits, so Go now carries only
-  DeepSeek.
+- **Agents and models**: lead picks one per task. Model IDs take
+  `#variant`.
+
+  | Agent | Model | Job |
+  | --- | --- | --- |
+  | `lead` | `claude-agent/opus` | plans, decides, reviews, commits |
+  | `orchestrator` | `claude-agent/sonnet` | runs a slice: implement, verify, fix; one report |
+  | `explore` | `opencode-go/deepseek-v4.1-flash#low` | read-only search |
+  | `worker` | `opencode-go/deepseek-v4.1-flash` | exact edits, commands, tests |
+  | `builder` | `opencode-go/deepseek-v4.1-flash#high` | scoped changes needing judgment |
+  | `reviewer` | `opencode-go/deepseek-v4-pro#high` (never `#max`) | judgment calls, diff review; cannot edit |
+  | `senior` | `claude-agent/sonnet`, or `opus-long` when Claude has room | hard debugging or design |
+
+  The built-in `general` agent is disabled (`builder` replaces it); with no
+  model of its own it would inherit the caller's. Only `orchestrator` may
+  launch subagents (`worker`, `builder`, `explore`, `reviewer`), which needs
+  `experimental.subagent_depth: 2` (default 1). While it waits on a child, lead
+  receives a one-line `WAITING:` message from it; the report follows. Each
+  subagent has a `steps` cap. Go Haiku cost about 11x DeepSeek per request
+  against Go's limits, so Go carries only DeepSeek.
 - **Usage**: `ai-usage` (on PATH from any directory) prints one line: Claude
   session and week use against their pace, OpenCode Go 5h, week and month
-  use, and advice (`open`, `normal`, `conserve`, plus `go-tight`). `go-tight`
-  also appears when Go's week or month use is more than 10 points ahead of
-  that window's pace. Each run appends to `~/.local/state/ai-usage.log`
-  (machine-local, never in the repo).
-  After a week, read the log: many `conserve` lines mean lead was held back too
-  often; `open` alongside `go-tight` means headroom went unused. Raw sources:
-  `claude -p "/usage"` and `opencode api get /api/experimental/usage/limits`.
+  use, and comma-separated advice. Claude: `open`, `normal`, `conserve(week)`
+  (more than 10 points over pace, or 90% used), `conserve(5h)` (session 80%),
+  `conserve(unknown)`. Go adds `go-tight(5h)` (80% or limited),
+  `go-tight(week)` and `go-tight(month)` (those, or more than 10 points over
+  pace). What lead does with each is in `agents/lead.md`. If `claude -p
+  "/usage"` can't be read it retries once, then reuses a reading logged under
+  an hour ago, marked `(cached 12m)`. Each run appends to
+  `~/.local/state/ai-usage.log` (machine-local, never in the repo), except a
+  line identical to one from the last 60s. After a week, read the log: many
+  `conserve` lines mean lead was held back too often; `open` alongside
+  `go-tight` means headroom went unused. Raw sources: `claude -p "/usage"` and
+  `opencode api get /api/experimental/usage/limits`.
+- **Per-task usage**: `ai-report [range]` (default `24h`; also `90m`, `7d`)
+  reads session messages through `opencode api` and prints steps, tokens and
+  reported cost by agent and model, then the largest tasks by session. It
+  covers every project on this server. Title generation and deleted sessions
+  are not counted, and subscription use reports `$0.00`.
 - **On ghost**: run `opencode` (TUI) or the desktop app — both auto-connect to
   the local service.
 - **On silence (desktop)**: connect OpenCode Desktop to ghost over Tailscale.

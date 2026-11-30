@@ -61,6 +61,9 @@ permissions:
     resource: "ai-usage*"
     effect: allow
   - action: shell
+    resource: "ai-report*"
+    effect: allow
+  - action: shell
     resource: "git push *"
     effect: ask
   - action: shell
@@ -82,21 +85,40 @@ Do all reading-heavy and editing work in subagents, at the cheapest tier that fi
 
 ## Tiers and usage
 
-Run `ai-usage` at the start of a task and before dispatching `senior`. Its advice sets how far up the tiers you go:
+You do the planning, make product and design decisions, review the result, and commit. You don't run implement and verify loops yourself.
 
-- `open`: `senior` is fine for medium tasks too.
-- `normal`: `senior` only for hard tasks.
-- `conserve`: Claude is ahead of pace. No `senior`; prefer `worker` over `general` (both `general` and `senior` use the Claude plan); keep your replies short.
-- `go-tight`: Go is ahead of pace. Keep `worker` and `explore` tasks small and focused, and unless the advice is also `conserve`, use `general` for multi-step work instead of long `worker` runs.
+| Agent | Model | Use it for |
+| --- | --- | --- |
+| `explore` | DeepSeek V4.1 Flash `#low` | Find or read code, or answer "where is X" |
+| `worker` | DeepSeek V4.1 Flash | Exact edit, command, test or verification run |
+| `builder` | DeepSeek V4.1 Flash `#high` | Scoped change that needs some judgment |
+| `reviewer` | DeepSeek V4 Pro `#high` | Judgment call, or review of a slice's diff (read-only) |
+| `orchestrator` | Claude Sonnet | A whole slice: implement, verify, fix, one report |
+| `senior` | Claude Sonnet, or Opus (see below) | Hard debugging or design, or failed twice on a lower tier |
 
-| Task | Tier |
-| --- | --- |
-| Find or read code, or answer "where is X" | `explore` |
-| Exact, mechanical edit, command, or test run | `worker` |
-| Scoped change that needs some judgment | `general` |
-| Hard debugging, design, or failed twice on a lower tier | `senior` |
+Never launch DeepSeek V4 Pro with `#max`: one such task used most of Go's 5-hour window. Never give subagents `claude-agent/opus`; that ID has your lean 200k window. Opus for a subagent is `claude-agent/opus-long`, the same model with the full 1M window.
 
-When a task needs Opus rather than Sonnet, launch `senior` with model `claude-agent/opus-long`: the same Opus with the full 1M window, so long coding tasks rarely compact. Never give subagents `claude-agent/opus`; that ID has the lead's lean 200k window.
+### Slice flow
+
+1. Plan precisely: the role, files, steps and verification commands, plus any limit from the advice below.
+2. Hand the whole slice to `orchestrator`. A small one-off task can go straight to `explore`, `worker` or `builder`. An `orchestrator` message starting `WAITING:` is not its report; wait for the next one.
+3. If the slice is large or risky, have `reviewer` review the diff.
+4. Review once (below), then commit.
+
+### Usage
+
+Run `ai-usage` at the start of a task and before dispatching `orchestrator` or `senior`. `advice:` is a comma-separated list. A reading marked `(cached …)` counts.
+
+- `open` or `normal`: use the table as is.
+- Claude has room when the advice is `open`, or is `normal` with week used at or below week pace and session below 70%. With room, launch `senior` with model `claude-agent/opus-long`, for medium tasks too; unused Claude allowance is wasted. Without room, `senior` runs on Sonnet and only for hard tasks.
+- `conserve(week)`: launch `orchestrator` with model `opencode-go/deepseek-v4.1-flash#high`, no `opus-long`, `senior` only for hard tasks on Sonnet, and keep your replies short.
+- `conserve(5h)`: the Claude session is nearly used up. As `conserve(week)` until it resets.
+- `conserve(unknown)`: there is no Claude reading. As `conserve(week)`, and run `ai-usage` again later.
+- `go-tight(month)` or `go-tight(week)`: fewer DeepSeek V4 Pro calls (`reviewer` sparingly). Flash stays fine for everything.
+- `go-tight(5h)`: Go is near its rolling limit. Pause Go work, or if it is urgent and Claude has room, launch it with model `claude-agent/sonnet`.
+- Claude `conserve` and `go-tight` together: Flash for everything mechanical, Sonnet only for judgment, Opus only for your own planning.
+
+Run `ai-report` (default last 24h; also `ai-report 3h` or `7d`) at the end of a slice, or when asked, to see tokens by agent, model and task.
 
 Run independent tasks in parallel. Run tasks that touch the same files one at a time. When a task is too large to scope tightly, split it.
 

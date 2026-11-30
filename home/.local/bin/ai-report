@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+// Token and cost use by agent, model and task, from the OpenCode server's own
+// session messages (`opencode api`). Usage: ai-report [range], such as 90m,
+// 24h (default) or 7d. Counts model steps and compactions in every project;
+// title generation and deleted sessions are not in the messages.
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const run = promisify(execFile);
+
+const range = process.argv[2] ?? "24h";
+const match = /^(\d+)([mhd])$/.exec(range);
+if (!match || process.argv.length > 3) {
+  console.log("usage: ai-report [range]   range: 90m, 24h (default), 7d");
+  process.exit(["-h", "--help"].includes(range) ? 0 : 1);
+}
+const since = Date.now() - match[1] * { m: 6e4, h: 36e5, d: 864e5 }[match[2]];
+
+async function api(path) {
+  const { stdout } = await run("opencode", ["api", "get", path], { maxBuffer: 1 << 29, timeout: 60000 });
+  const body = JSON.parse(stdout);
+  if (!Array.isArray(body.data)) throw new Error(`${path}: ${stdout.slice(0, 200)}`);
+  return body;
+}
+
+// Follows cursor.next until the pages run out or enough() says to stop.
+async function pages(path, query, enough = () => false) {
+  const all = [];
+  let next = query;
+  while (next) {
+    const { data, cursor } = await api(`${path}?${next}`);
+    all.push(...data);
+    if (!data.length || enough(data)) break;
+    next = cursor?.next && `cursor=${encodeURIComponent(cursor.next)}`;
+  }
+  return all;
+}
+
+const empty = () => ({ steps: 0, input: 0, read: 0, write: 0, output: 0, cost: 0 });
+function add(row, m) {
+  const t = m.tokens;
+  row.steps += 1;
+  row.input += t.input;
+  row.read += t.cache.read;
+  row.write += t.cache.write;
+  row.output += t.output + t.reasoning;
+  row.cost += m.cost ?? 0;
+}
+const total = (r) => r.input + r.read + r.write + r.output;
+const short = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${n}`);
+const modelName = (m) =>
+  m ? `${m.providerID}/${m.id}${m.variant && m.variant !== "default" ? `#${m.variant}` : ""}` : "unknown";
+
+function table(head, rows) {
+  const width = head.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
+  for (const r of [head, ...rows])
+    console.log(r.map((c, i) => (i < 2 ? c.padEnd(width[i]) : c.padStart(width[i]))).join("  ").trimEnd());
+}
+const cells = (r) => [`${r.steps}`, short(r.input), short(r.read), short(r.write), short(r.output), `$${r.cost.toFixed(2)}`];
+const columns = ["steps", "input", "cache-read", "cache-write", "output", "cost"];
+
+async function main() {
+  const sessions = (await pages("/api/session", "limit=100&order=desc")).filter((s) => s.time.updated >= since);
+  const byRole = new Map();
+  const tasks = new Map();
+  const seen = new Set();
+  const sum = empty();
+  const queue = [...sessions];
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      for (let s = queue.shift(); s; s = queue.shift()) {
+        const messages = await pages(`/api/session/${s.id}/message`, "limit=200&order=desc", (page) =>
+          page.some((m) => m.time.created < since),
+        );
+        for (const m of messages) {
+          if (m.time.created < since || !m.tokens || seen.has(m.id)) continue;
+          seen.add(m.id);
+          const agent = m.agent ?? m.type;
+          const model = modelName(m.model);
+          const key = `${agent}\t${model}`;
+          if (!byRole.has(key)) byRole.set(key, { agent, model, ...empty() });
+          const taskKey = `${s.id}\t${key}`;
+          // Compactions count toward their session's agent in the task list.
+          const task = m.type === "compaction" ? undefined : taskKey;
+          if (task && !tasks.has(task))
+            tasks.set(task, { agent, model, title: s.title ?? "", id: s.id, child: Boolean(s.parentID), ...empty() });
+          add(byRole.get(key), m);
+          if (task) add(tasks.get(task), m);
+          add(sum, m);
+        }
+      }
+    }),
+  );
+
+  console.log(`ai-report: last ${range} (since ${new Date(since).toISOString().slice(0, 16)}Z)`);
+  if (!sum.steps) return console.log("no model use in range");
+  const roles = [...byRole.values()].sort((a, b) => total(b) - total(a));
+  table(
+    ["agent", "model", ...columns],
+    [...roles.map((r) => [r.agent, r.model, ...cells(r)]), ["total", "", ...cells(sum)]],
+  );
+  const top = [...tasks.values()].sort((a, b) => total(b) - total(a));
+  console.log(`\ntasks, largest first (${Math.min(top.length, 15)} of ${top.length}; * = subagent session)`);
+  table(
+    ["agent", "model", "steps", "tokens", "cost", "session", "title"],
+    top.slice(0, 15).map((t) => [
+      `${t.agent}${t.child ? "*" : ""}`,
+      t.model,
+      `${t.steps}`,
+      short(total(t)),
+      `$${t.cost.toFixed(2)}`,
+      t.id,
+      t.title.slice(0, 50),
+    ]),
+  );
+}
+
+main().catch((error) => {
+  console.error(`ai-report: ${error.message.split("\n")[0]}`);
+  process.exit(1);
+});

@@ -1,7 +1,24 @@
 #!/bin/sh
-# One line of Claude plan and OpenCode Go usage, plus a subagent-tier advice level.
-# Logs each run to ~/.local/state/ai-usage.log (machine-local, never committed).
+# One line of Claude plan and OpenCode Go usage, plus advice flags naming the limit.
+# Logs each run to ~/.local/state/ai-usage.log (machine-local, never committed),
+# skipping a line identical to one logged in the last 60s.
 # Always exits 0; a source that fails prints as "unknown".
+#
+# Claude (what lead does with each flag is in agents/lead.md):
+#   conserve(week)    week used more than 10 points over pace, or 90% or more
+#   conserve(5h)      session 80% or more
+#   conserve(unknown) no reading now, and none logged in the last hour
+#   open              week more than 10 points under pace and session under 70%
+#   normal            otherwise
+# OpenCode Go, per window:
+#   go-tight(5h)      80% or more, or limited
+#   go-tight(week), go-tight(month)
+#                     80% or more, limited, or more than 10 points over pace
+
+if [ $# -gt 0 ]; then
+  echo "usage: ai-usage (takes no arguments; see the comments in the script for the advice flags)"
+  exit 0
+fi
 
 LOG="${AI_USAGE_LOG:-$HOME/.local/state/ai-usage.log}"
 # claude finds its subscription login through USER; a shell without it (launchd, env -i) gets the cost summary instead of /usage.
@@ -35,8 +52,19 @@ to_epoch() {
 
 # window_fields <claude /usage text> <label regex> <window seconds>
 # prints "used pace" or nothing when the line is missing or unparseable.
+# Right after a window resets, and until it is used again, claude prints the
+# line with no "resets" part ("Current session: 0% used"): pace is then 0.
 window_fields() {
-  line=$(printf '%s\n' "$1" | sed -n -E "s/^.*$2:[^0-9]*([0-9]{1,3})%.*resets ([A-Za-z]{3}) ([0-9]{1,2}) at ([0-9]{1,2}(:[0-9]{2})?[ap]m) \(([^)]+)\).*$/\1|\3|\4|\2|\6/p" | head -1)
+  line=$(printf '%s\n' "$1" | grep -E "$2:" | head -1)
+  [ -n "$line" ] || return 0
+  case $line in
+    *resets*) ;;
+    *)
+      used=$(printf '%s\n' "$line" | sed -n -E 's/^.*:[[:space:]]*([0-9]{1,3})% used[[:space:]]*$/\1/p')
+      [ -z "$used" ] || echo "$used 0"
+      return 0 ;;
+  esac
+  line=$(printf '%s\n' "$line" | sed -n -E "s/^.*$2:[^0-9]*([0-9]{1,3})%.*resets ([A-Za-z]{3}) ([0-9]{1,2}) at ([0-9]{1,2}(:[0-9]{2})?[ap]m) \(([^)]+)\).*$/\1|\3|\4|\2|\6/p")
   [ -n "$line" ] || return 0
   used=${line%%|*}; rest=${line#*|}
   day=${rest%%|*}; rest=${rest#*|}
@@ -47,9 +75,35 @@ window_fields() {
   echo "$used $(pace "$e" "$3")"
 }
 
-claude_text=$(limit 12 claude -p "/usage" 2>/dev/null </dev/null)
-sess=$(window_fields "$claude_text" "Current session" 18000)
-week=$(window_fields "$claude_text" "Current week \(all models\)" 604800)
+# Sets sess and week; fails unless both parsed.
+read_claude() {
+  claude_text=$(limit 12 claude -p "/usage" 2>/dev/null </dev/null)
+  sess=$(window_fields "$claude_text" "Current session" 18000)
+  week=$(window_fields "$claude_text" "Current week \(all models\)" 604800)
+  [ -n "$sess" ] && [ -n "$week" ]
+}
+
+# Last fresh (not itself cached) Claude reading logged under an hour ago:
+# sets sess, week and cached.
+read_cached() {
+  [ -r "$LOG" ] || return 1
+  last=$(grep -E '^[^ ]+ claude session [0-9]+% \(pace [0-9]+%\) week [0-9]+% \(pace [0-9]+%\) \|' "$LOG" | tail -1)
+  [ -n "$last" ] || return 1
+  ts=${last%% *}
+  e=$(date -j -u -f %Y-%m-%dT%H:%M:%SZ "$ts" +%s 2>/dev/null) ||
+    e=$(date -u -d "$ts" +%s 2>/dev/null) || return 1
+  age=$((now - e))
+  [ "$age" -ge 0 ] && [ "$age" -lt 3600 ] || return 1
+  set -- $(printf '%s\n' "$last" | sed -E 's/^[^ ]+ claude session ([0-9]+)% \(pace ([0-9]+)%\) week ([0-9]+)% \(pace ([0-9]+)%\).*/\1 \2 \3 \4/')
+  sess="$1 $2"
+  week="$3 $4"
+  cached=" (cached $((age / 60))m)"
+}
+
+cached=
+if ! read_claude && { sleep 2; ! read_claude; }; then
+  read_cached || { sess=; week=; }
+fi
 
 go_json=$(limit 6 opencode api get /api/experimental/usage/limits 2>/dev/null)
 go_window() {
@@ -65,7 +119,7 @@ rolling=$(go_window rolling)
 weekly=$(go_window weekly)
 monthly=$(go_window monthly)
 
-go_tight=
+go_flags=
 go_part=unknown
 if [ -n "$rolling" ] && [ -n "$weekly" ] && [ -n "$monthly" ]; then
   r_pct=${rolling%% *}; r_rest=${rolling#* }; r_lim=${r_rest%% *}
@@ -83,33 +137,50 @@ if [ -n "$rolling" ] && [ -n "$weekly" ] && [ -n "$monthly" ]; then
     go_mo_pace=$(pace $((m_reset / 1000)) 2592000)
     go_part="$go_part (pace ${go_mo_pace}%)"
   fi
-  for w in "$r_pct $r_lim" "$w_pct $w_lim" "$m_pct $m_lim"; do
-    pct=${w%% *}; lim=${w#* }
-    if [ "$pct" -ge 80 ] || [ "$lim" = true ]; then go_tight=" go-tight"; fi
-  done
-  if [ -n "$go_wk_pace" ] && [ "$w_pct" -gt $((go_wk_pace + 10)) ]; then go_tight=" go-tight"; fi
-  if [ -n "$go_mo_pace" ] && [ "$m_pct" -gt $((go_mo_pace + 10)) ]; then go_tight=" go-tight"; fi
+  # tight <name> <percent> <limited> [pace]
+  tight() {
+    if [ "$2" -ge 80 ] || [ "$3" = true ] || { [ -n "${4:-}" ] && [ "$2" -gt $(($4 + 10)) ]; }; then
+      go_flags="$go_flags,go-tight($1)"
+    fi
+  }
+  tight month "$m_pct" "$m_lim" "$go_mo_pace"
+  tight week "$w_pct" "$w_lim" "$go_wk_pace"
+  tight 5h "$r_pct" "$r_lim"
 fi
 
 if [ -n "$sess" ] && [ -n "$week" ]; then
   s_used=${sess%% *}; s_pace=${sess#* }
-  w_used=${week%% *}; w_pace=${week#* }
-  claude_part="claude session ${s_used}% (pace ${s_pace}%) week ${w_used}% (pace ${w_pace}%)"
-  if [ "$w_used" -gt $((w_pace + 10)) ] || [ "$s_used" -ge 80 ]; then
-    advice=conserve
-  elif [ "$w_used" -lt $((w_pace - 10)) ] && [ "$s_used" -lt 70 ]; then
-    advice=open
-  else
-    advice=normal
+  cw_used=${week%% *}; cw_pace=${week#* }
+  claude_part="claude session ${s_used}% (pace ${s_pace}%) week ${cw_used}% (pace ${cw_pace}%)$cached"
+  advice=
+  if [ "$cw_used" -gt $((cw_pace + 10)) ] || [ "$cw_used" -ge 90 ]; then advice="conserve(week)"; fi
+  if [ "$s_used" -ge 80 ]; then advice="${advice:+$advice,}conserve(5h)"; fi
+  if [ -z "$advice" ]; then
+    if [ "$cw_used" -lt $((cw_pace - 10)) ] && [ "$s_used" -lt 70 ]; then
+      advice=open
+    else
+      advice=normal
+    fi
   fi
 else
   claude_part="claude unknown"
-  advice=normal
+  advice="conserve(unknown)"
 fi
 
-line="$claude_part | $go_part | advice: $advice$go_tight"
+line="$claude_part | $go_part | advice: $advice$go_flags"
 echo "$line"
 
-mkdir -p "$(dirname "$LOG")" 2>/dev/null &&
+# utc <epoch>: BSD date first, then GNU.
+utc() {
+  date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null
+}
+
+logged_recently() {
+  [ -r "$LOG" ] || return 1
+  tail -n 50 "$LOG" | LINE=$line awk -v since="$(utc $(($(date +%s) - 60)))" \
+    '$1 >= since && substr($0, length($1) + 2) == ENVIRON["LINE"] { found = 1 } END { exit !found }'
+}
+
+mkdir -p "$(dirname "$LOG")" 2>/dev/null && ! logged_recently &&
   printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$line" >> "$LOG" 2>/dev/null
 exit 0
