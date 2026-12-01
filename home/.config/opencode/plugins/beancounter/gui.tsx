@@ -21,14 +21,8 @@ const definition = Plugin.define({
       "panel.loading": "Reading…",
       "panel.empty": "Nothing to show yet.",
       "panel.error": "Couldn't read usage: {{message}}",
-      "hero.title": "{{pool}} {{window}} {{used}}% used",
-      "hero.renews": "Renews {{date}}",
-      "hero.renewsIn": "Renews in {{age}}",
       "hero.read": "read {{age}} ago",
       "hero.readNow": "read just now",
-      "hero.limited": "{{pool}} {{window}} limit reached",
-      "hero.ahead": "Ahead of pace: {{used}}% used, {{pace}}% of the {{period}} gone",
-      "hero.aheadOther": "{{pool}} {{window}} ahead of pace: {{used}}% used, {{pace}}% of the {{period}} gone",
       "pool.claude": "Claude",
       "pool.go": "OpenCode Go",
       "pool.short.claude": "Claude",
@@ -85,7 +79,6 @@ interface Data {
 type Range = "24h" | "7d"
 
 const MINUTE = 60_000
-const DAY = 86_400_000
 
 /** A duration as the Console writes it: 5d 5h, 3h 12m, 8m. */
 function duration(ms: number): string {
@@ -108,7 +101,7 @@ function age(ms: number): string {
 /** More than ten points further through the limit than through its period. */
 const ahead = (window: Window) => window.pacePercent !== undefined && window.usedPercent - window.pacePercent > 10
 
-/** 2 = limited, 1 = warning, 0 = fine. Drives the bar colour and the hero. */
+/** 2 = limited, 1 = warning, 0 = fine. Drives the bar colour. */
 const severity = (window: Window) => (window.limited ? 2 : ahead(window) || window.usedPercent >= 80 ? 1 : 0)
 
 const STATE = ["success", "warning", "danger"] as const
@@ -130,7 +123,6 @@ const color = {
 }
 
 const text = {
-  hero: { margin: 0, "font-size": "21px", "line-height": "24px", "font-weight": 530 },
   title: { margin: 0, "font-size": "15px", "line-height": "20px", "font-weight": 530 },
   // No margin here: Solid writes spread styles after literal ones, so a margin
   // shorthand in this object would wipe the margin set beside it.
@@ -272,84 +264,20 @@ function Pool(props: { reading: PoolReading; now: number }) {
   )
 }
 
-/** The tightest limit across pools, as the Console heads its Activity page. */
-function Hero(props: { pools: PoolReading[]; now: number; action: JSX.Element }) {
+/** A slim bar above the cards: when the readings were taken, and Refresh. */
+function Toolbar(props: { pools: PoolReading[]; now: number; action: JSX.Element }) {
   const ctx = usePlugin<typeof definition>()
-  const all = () =>
-    props.pools
-      .flatMap((reading) => reading.windows.map((window) => ({ reading, window })))
-      .sort((a, b) => severity(b.window) - severity(a.window) || b.window.usedPercent - a.window.usedPercent)
-  const top = () => all()[0]
-  // The hero's own window when it is ahead of pace, else the tightest that is.
-  const hot = () => all().find((entry) => ahead(entry.window))
-  const names = (entry: { reading: PoolReading; window: Window }) => ({
-    pool: ctx.t(`pool.short.${entry.reading.pool}` as "pool.short.go"),
-    window: ctx.t(`window.short.${entry.window.name}` as "window.short.week"),
-  })
-  const renews = (window: Window) => {
-    if (!window.resetsAt) return undefined
-    const at = Date.parse(window.resetsAt)
-    const left = at - props.now
-    if (left <= 0) return ctx.t("limit.resetting")
-    if (left < DAY) return ctx.t("hero.renewsIn", { age: duration(left) })
-    const date = new Intl.DateTimeFormat(ctx.locale.locale(), { month: "short", day: "numeric" }).format(at)
-    return ctx.t("hero.renews", { date })
-  }
-  const read = (reading: PoolReading) => {
-    if (!reading.readAt) return undefined
-    const old = props.now - Date.parse(reading.readAt)
+  const read = () => {
+    const times = props.pools.map((reading) => reading.readAt).filter((at): at is string => !!at).map(Date.parse)
+    if (times.length === 0) return undefined
+    const old = props.now - Math.min(...times)
     return old < MINUTE ? ctx.t("hero.readNow") : ctx.t("hero.read", { age: age(old) })
   }
-  const meta = () => {
-    const entry = top()
-    if (!entry) return []
-    return [names(entry).pool, renews(entry.window), read(entry.reading)].filter((part) => part !== undefined)
-  }
-
   return (
-    <header style={{ padding: "4px 0 8px" }}>
-      <div style={{ display: "flex", "align-items": "flex-start", gap: "12px" }}>
-        <h1 style={{ ...text.hero, flex: 1, "min-width": 0 }}>
-          <Show when={top()} fallback={ctx.t("panel.title")}>
-            {(entry) => ctx.t("hero.title", { ...names(entry()), used: entry().window.usedPercent })}
-          </Show>
-        </h1>
-        {props.action}
-      </div>
-      <Show when={meta().length > 0}>
-        <p style={{ ...text.muted, margin: "4px 0 0" }}>
-          <For each={meta()}>
-            {(part, index) => (
-              <>
-                <Show when={index() > 0}>
-                  <Dot />
-                </Show>
-                {part}
-              </>
-            )}
-          </For>
-        </p>
-      </Show>
-      <Show when={top()?.window.limited && top()}>
-        {(entry) => (
-          <p style={{ ...text.strong, margin: "12px 0 0", color: color.danger }}>
-            {ctx.t("hero.limited", names(entry()))}
-          </p>
-        )}
-      </Show>
-      <Show when={hot()}>
-        {(entry) => (
-          <p style={{ ...text.strong, margin: "12px 0 0", color: color.warning }}>
-            {ctx.t(entry().window === top()?.window ? "hero.ahead" : "hero.aheadOther", {
-              ...names(entry()),
-              used: entry().window.usedPercent,
-              pace: entry().window.pacePercent!,
-              period: ctx.t(`period.${entry().window.name}` as "period.week"),
-            })}
-          </p>
-        )}
-      </Show>
-    </header>
+    <div style={{ display: "flex", "align-items": "center", gap: "12px" }}>
+      <span style={{ ...text.muted, flex: 1, "min-width": 0 }}>{read() ?? ""}</span>
+      {props.action}
+    </div>
   )
 }
 
@@ -520,7 +448,7 @@ function Usage() {
       }}
     >
       <div style={{ display: "flex", "flex-direction": "column", gap: "12px" }}>
-        <Hero
+        <Toolbar
           pools={pools()}
           now={now()}
           action={
