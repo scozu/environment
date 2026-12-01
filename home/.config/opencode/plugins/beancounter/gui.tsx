@@ -1,6 +1,6 @@
 // The desktop panel, styled after the OpenCode Console: a hero line for the
-// tightest limit, a card of limits per pool, and cards for the most used models
-// and agents. Data comes from the server part through the Beancounter RPC, which
+// tightest limit, a card of limits per pool, and a card for the most used models
+// Data Data comes from the server part through the Beancounter RPC, which
 // reuses the tool's five-minute cache, so refreshing here never runs `claude -p`
 // more often than the tool does.
 import { For, Match, Show, Switch, createSignal, onCleanup, type JSX } from "solid-js"
@@ -49,7 +49,6 @@ const definition = Plugin.define({
       "limit.unused": "Starts on first use",
       "limit.unknown": "Reset time unknown",
       "models.title": "Models",
-      "agents.title": "Agents",
       "usage.24h": "Most used in the last 24 hours",
       "usage.7d": "Most used in the last 7 days",
       "usage.range": "Usage range",
@@ -324,7 +323,7 @@ function RangeToggle(props: { value: Range; onChange: (range: Range) => void }) 
 interface Share {
   name: string
   tokens: number
-  /** Provider ID, for the logo; agents have none. */
+  /** Provider ID, for the logo. */
   provider?: string
 }
 
@@ -511,16 +510,6 @@ function Usage() {
                 action={<RangeToggle value={range()} onChange={chooseRange} />}
               >
                 <Shares rows={modelShares(current().byModel)} total={current().total.tokens.total} />
-              </Card>
-              <Card
-                title={ctx.t("agents.title")}
-                subtitle={subtitle()}
-                action={<RangeToggle value={range()} onChange={chooseRange} />}
-              >
-                <Shares
-                  rows={current().byAgent.map((row) => ({ name: row.agent, tokens: row.tokens.total }))}
-                  total={current().total.tokens.total}
-                />
               </Card>
             </>
           )}
