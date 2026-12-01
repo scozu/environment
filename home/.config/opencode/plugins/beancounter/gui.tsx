@@ -1,6 +1,5 @@
-// The desktop panel, styled after the OpenCode Console: a hero line for the
-// tightest limit, a card of limits per pool, and a card for the most used models
-// Data Data comes from the server part through the Beancounter RPC, which
+// The desktop panel, styled after the OpenCode Console: a card of limits per
+// pool and a card for the most used models. Data comes from the server part through the Beancounter RPC, which
 // reuses the tool's five-minute cache, so refreshing here never runs `claude -p`
 // more often than the tool does.
 import { For, Match, Show, Switch, createSignal, onCleanup, type JSX } from "solid-js"
