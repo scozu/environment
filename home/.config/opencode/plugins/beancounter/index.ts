@@ -62,7 +62,10 @@ export default Plugin.define({
     // The desktop panel reads through this RPC, so it gets the same cache the
     // tool does: claude -p is never run more often than the tool runs it.
     await ctx.rpc.register(Beancounter, {
-      read: async (input: { range?: string; report?: boolean }) => readUsage(ctx, input ?? {}),
+      // RPC validates strict JSON: drop undefined fields (a window without a
+      // pace) the way the tool's JSON.stringify does.
+      read: async (input: { range?: string; report?: boolean }) =>
+        JSON.parse(JSON.stringify(await readUsage(ctx, input ?? {}))),
     })
   },
 })
