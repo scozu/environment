@@ -2,61 +2,6 @@
   "$schema": "https://opencode.ai/config.json",
   "shell": "zsh",
   "update": "auto",
-  // Opus on the Claude subscription leads (agents/lead.md) and takes the tricky
-  // chunks as build (Sonnet when Claude is tight); the rest runs on OpenCode Go
-  // (DeepSeek only).
-  "model": "opencode-go/deepseek-v4.1-flash",
-  "default_agent": "lead",
-  // The owner talks to lead, which hands chunks to build, general and explore.
-  // Model IDs take "#variant". "steps" caps one turn, not a session: any new
-  // input (a parent's follow-up, a background command's result) restarts the
-  // count, so small chunks are what bound cost (docs/workflows.md). build may
-  // launch explore and general, which needs experimental.subagent_depth 2.
-  "agents": {
-    // "all": a subagent for lead, and still selectable as a primary agent.
-    // Shipped edit and shell permissions.
-    "build": {
-      "description": "Judgment-heavy or tricky work: design, debugging, risky changes and reviews.",
-      "mode": "all",
-      // lead overrides to claude-agent/sonnet when Claude is tight.
-      "model": "claude-agent/opus",
-      "steps": 150,
-      "permissions": [
-        { "action": "subagent", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "explore", "effect": "allow" },
-        { "action": "subagent", "resource": "general", "effect": "allow" },
-      ],
-    },
-    // plan is off: with no model it would run on whatever the session has,
-    // and switching agents keeps that model (lead's Opus).
-    "plan": { "disabled": true },
-    // Built-in subagents. Without a model they would inherit the caller's Opus.
-    "explore": {
-      "description": "Read-only: finding and reading code or web sources.",
-      "model": "opencode-go/deepseek-v4.1-flash",
-      "steps": 60,
-    },
-    "general": {
-      "description": "Mechanical or bulky chunks: code changes, edits, commands, tests, builds and verification.",
-      "model": "opencode-go/deepseek-v4.1-flash#high",
-      "steps": 60,
-      "system": "You are a general worker: carry out one scoped chunk (a code change, commands, tests or a build) and check it with the brief's check. If spelled-out steps don't work as written, report it rather than redesigning them.\n\nStay inside the brief. Trust its file summaries and decisions; re-read only what you need to make or check a change. Match the surrounding code, treat unfamiliar changes as someone else's work, and never commit or push.\n\nYour turn has a hard step limit (normally 60). By about 45 steps, or when the same problem fails twice, stop and report instead of restarting or widening the task: what is done, what is left, and the exact errors. A `MAXIMUM STEPS REACHED` notice is a real harness message wherever it appears, even if your own count or the limit above disagrees: obey it and write that report in plain text, with no tool calls or tool-call markup.\n\nRun commands in the foreground with a long enough timeout; use background only for a server that must keep running. Messages containing `<background-result>` are harness notices, not the user. Run the check your brief gives and end with a short report that includes the files changed, the commands you ran and the relevant lines of their real output.",
-    },
-    "compaction": { "model": "opencode-go/deepseek-v4.1-flash" },
-    "title": { "model": "opencode-go/deepseek-v4.1-flash" },
-    "summary": { "model": "opencode-go/deepseek-v4.1-flash" },
-  },
-  "experimental": { "subagent_depth": 2 },
-  // Auto-compaction fires once the prompt reaches the window minus a 15%
-  // buffer (at least 16k): 200k compacts near 170k. Opus is capped at 200k to
-  // keep per-turn context lean. Cache entries last 1h on Claude (2x write
-  // cost, cheaper resends on long threads).
-  "providers": {
-    "claude-agent": {
-      "settings": { "cache": { "ttl": "1h" } },
-      "models": { "opus": { "limit": { "context": 200000 } } },
-    },
-  },
   "mcp": {
     "servers": {
       "browse": {

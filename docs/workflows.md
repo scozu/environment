@@ -105,8 +105,8 @@ unclear; update it when workflows change.
   cd ~/Developer/environment && stow --no-folding -t "$HOME" home
   ```
 - **Shared via Stow**: `.zshenv` (PATH), `.zshrc`, `~/.ssh/config`, Neovim
-  baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc`,
-  `agents/lead.md`, and `AGENTS.md`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
+  baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc` and
+  `AGENTS.md`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
   `~/.claude` itself stays a real directory: sessions, projects, plugins,
   caches, and `settings.local.json` (per-machine overrides) never leave the
   machine.
@@ -130,72 +130,9 @@ unclear; update it when workflows change.
 
 ### 1. OpenCode (agent)
 
-- **Default agent is `lead`**: pinned to Opus on the Claude subscription
-  (`claude-agent/opus`). It plans, delegates, reviews the evidence, and commits.
-  It makes edits through subagents, and its shell allows git and read-only
-  commands and asks before anything else. That limit prevents accidents; it is
-  not a security boundary.
-- **Agents and models** (`lead` is custom, the rest are built-ins; model IDs
-  take `#variant`):
-
-  | Agent | Model | Job |
-  | --- | --- | --- |
-  | `lead` | `claude-agent/opus` | plans, decides, splits work, reviews, commits |
-  | `build` | `claude-agent/opus`, or `claude-agent/sonnet` when Claude is tight | judgment-heavy or tricky chunks (150-step cap) |
-  | `general` | `opencode-go/deepseek-v4.1-flash#high` | mechanical or bulky chunks (60-step cap) |
-  | `explore` | `opencode-go/deepseek-v4.1-flash` | read-only lookups (60-step cap) |
-
-  `build` is also selectable as a primary agent (`mode: all`), with the shipped
-  edit and shell permissions. It may launch `explore` and `general`, which needs
-  `experimental.subagent_depth: 2` (default 1). The built-in `plan` agent is
-  disabled: with no model of its own it would run on the session's model, which
-  is Opus after `lead`. Go Haiku cost about 11x DeepSeek per request against
-  Go's limits, so Go carries only DeepSeek.
-- **Other models**: the global default, compaction, title, and summary run on
-  `opencode-go/deepseek-v4.1-flash`. `/models` still overrides a session's
-  model. Use `opencode-go/`, not `opencode/`, which is pay-as-you-go. If
-  Console is signed out, subagents fail with `Reconnect OpenCode Console to
-  continue`; fix it with `opencode auth login`.
-- **Keep threads small**: `claude-agent/opus` (`limit.context` 200k, used by
-  `lead` and `build`) auto-compacts near 170k (window minus 15%, at least 16k).
-  The 1h Claude cache makes resent history cheap. Keep replies and subagent
-  reports short, and run `/compact` by hand after a big chunk. Config changes
-  apply after
-  `opencode api post /api/location/reload -H "x-opencode-directory:<dir>"`
-  (no restart).
-- **Removing or renaming an agent** breaks every session on it, even mid-run
-  (`Agent not found`). Change agents when nothing is running on them; switch an
-  old session to another agent to keep using it.
-- **Task sizing**: every step resends the whole conversation, so a run's cost
-  grows roughly with the square of its length (late in a 200-step run, one step
-  reread over 200k tokens). Give each subagent one focused chunk (about one
-  component or file group, well under its step cap) with a brief that names the
-  files, decisions and check to run.
-- **Step caps**: `steps` caps one turn, not a session. The count restarts on
-  every new input, including a parent's follow-up and a background command's
-  result, so `ai-report` can show more steps than the cap (it totals all
-  turns). The last allowed step has tools off; DeepSeek has tended to return an
-  empty reply there, so `general` is told to stop and report earlier.
-- **Usage**: `ai-usage` (on PATH from any directory) prints one line: Claude
-  session and week use against their pace, OpenCode Go 5h, week and month use,
-  then `claude: room|tight` and `go: ok|tight`. Claude is tight when the week
-  is more than 25 points over pace or 90% used, the session is 80% used, or
-  there is no reading. Go is tight when the 5h window is 80% used, any window
-  is limited, the week is more than 15 points over pace, or the month is more
-  than 15 points over pace while the 5h window is at 50% or more (a month
-  ahead of pace alone is ok: Flash barely moves it). No Go reading counts as
-  ok. What lead does with each is in `agents/lead.md`. If `claude -p
-  "/usage"` can't be read it retries once, then reuses a reading logged under
-  an hour ago, marked `(cached 12m)`. Each run appends to
-  `~/.local/state/ai-usage.log` (machine-local, never in the repo), except a
-  line identical to one from the last 60s. After a week, read the log: many
-  `claude: tight` lines mean lead was held back often. Raw sources: `claude -p
-  "/usage"` and `opencode api get /api/experimental/usage/limits`.
-- **Per-task usage**: `ai-report [range]` (default `24h`; also `90m`, `7d`)
-  reads session messages through `opencode api` and prints steps, tokens and
-  reported cost by agent and model, then the largest tasks by session. It
-  covers every project on this server. Title generation and deleted sessions
-  are not counted, and subscription use reports `$0.00`.
+OpenCode runs with its default agents (build, plan, general, explore) and
+default context and compaction settings. `ai-usage` and `ai-report` remain as
+standalone tools for checking Claude and OpenCode Go usage.
 - **On ghost**: run `opencode` (TUI) or the desktop app — both auto-connect to
   the local service.
 - **On silence (desktop)**: connect OpenCode Desktop to ghost over Tailscale.
