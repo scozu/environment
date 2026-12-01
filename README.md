@@ -74,7 +74,7 @@ them).
   (Zed settings, Cursor settings, OpenCode config): commit real setting
   changes, `git restore` the noise.
 - Stowed files: `.zshenv` (PATH), `.zshrc`, `.ssh/config`, Neovim config,
-  Ghostty config, Zed settings, OpenCode `opencode.jsonc` and `AGENTS.md`,
+  Ghostty config, Zed settings, OpenCode `opencode.jsonc`, `AGENTS.md` and `plugins/beancounter`,
   Claude Code `~/.claude/settings.json` and
   `~/.claude/rules/pstack-models.md`, Rex `~/.config/rex/init.lua`, Cursor rules
   (`~/.cursor/rules/*.mdc`), and the `rex`, `envd`, `ai-usage`, and

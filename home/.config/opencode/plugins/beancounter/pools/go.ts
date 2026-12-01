@@ -1,0 +1,98 @@
+// OpenCode Go limits, ported from home/.local/bin/ai-usage.
+//
+// The limits live behind the server's own HTTP API and no plugin call exposes
+// them, so this shells out to `opencode api get`, exactly like ai-usage. No
+// reading is "ok": Flash barely moves the month, so an unknown Go reading must
+// not block model choice.
+import { runCommand } from "../lib"
+import { pacePercent, type Ctx, type Pool, type PoolReading, type Window } from "./types"
+
+const WINDOWS = [
+  { key: "rolling", name: "5h", seconds: 18000, paceKnown: false },
+  { key: "weekly", name: "week", seconds: 604800, paceKnown: true },
+  { key: "monthly", name: "month", seconds: 2592000, paceKnown: true },
+] as const
+
+interface Limits {
+  percent: number
+  limited: boolean
+  resetsAt?: number
+}
+
+function readWindow(raw: unknown): Limits | undefined {
+  const value = raw as { percent?: unknown; limited?: unknown; resetsAt?: unknown } | undefined
+  if (!value || typeof value.percent !== "number" || typeof value.limited !== "boolean") return undefined
+  return {
+    percent: value.percent,
+    limited: value.limited,
+    resetsAt: typeof value.resetsAt === "number" ? value.resetsAt : undefined,
+  }
+}
+
+export const go: Pool = {
+  id: "go",
+  async read(ctx: Ctx): Promise<PoolReading> {
+    void ctx
+    const now = Date.now()
+    let body: { data?: { go?: Record<string, unknown> } }
+    try {
+      body = JSON.parse(await runCommand("opencode", ["api", "get", "/api/experimental/usage/limits"], 6000))
+    } catch (error) {
+      return {
+        pool: "go",
+        verdict: "ok",
+        windows: [],
+        source: "none",
+        note: `no Go reading: ${(error as Error).message.split("\n")[0]}`,
+      }
+    }
+
+    const limits = Object.fromEntries(
+      WINDOWS.map((window) => [window.key, readWindow(body.data?.go?.[window.key])]),
+    ) as Record<(typeof WINDOWS)[number]["key"], Limits | undefined>
+
+    // ai-usage only answers when all three windows parse.
+    if (!limits.rolling || !limits.weekly || !limits.monthly) {
+      return { pool: "go", verdict: "ok", windows: [], source: "none", note: "Go limits incomplete" }
+    }
+
+    const windows: Window[] = WINDOWS.map((window) => {
+      const value = limits[window.key]!
+      const pace =
+        window.paceKnown && value.resetsAt !== undefined
+          ? pacePercent(now, value.resetsAt, window.seconds)
+          : undefined
+      return {
+        name: window.name,
+        usedPercent: value.percent,
+        pacePercent: pace,
+        resetsAt: value.resetsAt !== undefined ? new Date(value.resetsAt).toISOString() : undefined,
+        limited: value.limited,
+      }
+    })
+
+    // ai-usage's rules: 5h at 80%+, any window limited, week more than 15
+    // points over pace, or month more than 15 points over pace while 5h is at
+    // 50%+. Month ahead of pace alone is ok.
+    const over = (used: number, pace: number | undefined) => pace !== undefined && used > pace + 15
+    const weeklyPace = windows.find((w) => w.name === "week")?.pacePercent
+    const monthlyPace = windows.find((w) => w.name === "month")?.pacePercent
+    const tight =
+      limits.rolling.percent >= 80 ||
+      limits.rolling.limited ||
+      limits.weekly.limited ||
+      limits.monthly.limited ||
+      over(limits.weekly.percent, weeklyPace) ||
+      (limits.rolling.percent >= 50 && over(limits.monthly.percent, monthlyPace))
+
+    return {
+      pool: "go",
+      verdict: tight ? "tight" : "ok",
+      windows,
+      source: "live",
+      readAt: new Date(now).toISOString(),
+    }
+  },
+}
+
+export default go

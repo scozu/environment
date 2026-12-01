@@ -4,7 +4,7 @@
 # skipping a line identical to one logged in the last 60s.
 # Always exits 0; a source that fails prints as "unknown".
 #
-# What lead does with the answers is in agents/lead.md.
+# The beancounter OpenCode plugin (plugins/beancounter) gives agents the same answers.
 # claude: tight  week used more than 25 points over pace or 90% or more, session
 #                80% or more, or no reading now and none logged in the last hour
 #         room   otherwise

@@ -1,0 +1,13 @@
+{
+  "name": "opencode-beancounter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenCode usage limits and recent usage as a server tool",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}

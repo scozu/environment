@@ -105,8 +105,8 @@ unclear; update it when workflows change.
   cd ~/Developer/environment && stow --no-folding -t "$HOME" home
   ```
 - **Shared via Stow**: `.zshenv` (PATH), `.zshrc`, `~/.ssh/config`, Neovim
-  baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc` and
-  `AGENTS.md`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
+  baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc`,
+  `AGENTS.md` and `plugins/beancounter`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
   `~/.claude` itself stays a real directory: sessions, projects, plugins,
   caches, and `settings.local.json` (per-machine overrides) never leave the
   machine.
@@ -131,8 +131,17 @@ unclear; update it when workflows change.
 ### 1. OpenCode (agent)
 
 OpenCode runs with its default agents (build, plan, general, explore) and
-default context and compaction settings. `ai-usage` and `ai-report` remain as
-standalone tools for checking Claude and OpenCode Go usage.
+default context, step and permission settings. New sessions start on
+`claude-agent/opus`; `general`, `explore` and the hidden `compaction`, `title`
+and `summary` agents use `opencode-go/deepseek-v4.1-flash`, since without a
+model they inherit the session's.
+
+The `beancounter` plugin (`~/.config/opencode/plugins/beancounter`) adds a
+`beancounter` tool that any agent can call: each pool's windows (used %, pace,
+reset, limited), a verdict (`claude: room|tight`, `go: ok|tight`) and recent
+steps and tokens by agent and model. Each pool is a module in `pools/`, so a
+new subscription means adding one. `ai-usage` and `ai-report` give the same
+numbers in the terminal.
 - **On ghost**: run `opencode` (TUI) or the desktop app — both auto-connect to
   the local service.
 - **On silence (desktop)**: connect OpenCode Desktop to ghost over Tailscale.
