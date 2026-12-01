@@ -2,95 +2,59 @@
   "$schema": "https://opencode.ai/config.json",
   "shell": "zsh",
   "update": "auto",
-  // Opus on the Claude subscription leads and reviews, Sonnet orchestrates
-  // and takes hard tasks, and the rest runs on OpenCode Go (DeepSeek only).
-  // See agents/lead.md.
+  // Opus on the Claude subscription leads (agents/lead.md) and takes the tricky
+  // chunks as build (Sonnet when Claude is tight); the rest runs on OpenCode Go
+  // (DeepSeek only).
   "model": "opencode-go/deepseek-v4.1-flash",
   "default_agent": "lead",
-  // Subagents by role; lead picks one per task (agents/lead.md). Model IDs
-  // take "#variant". "steps" caps one turn, not a session: any new input (a
-  // parent's follow-up, a background command's result) restarts the count, so
-  // small tasks are what bound cost (docs/workflows.md). Leaf agents cannot launch subagents; only orchestrator
-  // can, which needs experimental.subagent_depth 2.
+  // The owner talks to lead, which hands chunks to build, general and explore.
+  // Model IDs take "#variant". "steps" caps one turn, not a session: any new
+  // input (a parent's follow-up, a background command's result) restarts the
+  // count, so small chunks are what bound cost (docs/workflows.md). build may
+  // launch explore and general, which needs experimental.subagent_depth 2.
   "agents": {
-    "compaction": { "model": "opencode-go/deepseek-v4.1-flash" },
-    "explore": {
-      "description": "Read-only search and reading of code or web sources; pick it for 'where is X' and 'what does Y do' questions before any edit.",
-      "model": "opencode-go/deepseek-v4.1-flash#low",
-      "steps": 40,
+    // "all": a subagent for lead, and still selectable as a primary agent.
+    // Shipped edit and shell permissions.
+    "build": {
+      "description": "Judgment-heavy or tricky work: design, debugging, risky changes and reviews.",
+      "mode": "all",
+      // lead overrides to claude-agent/sonnet when Claude is tight.
+      "model": "claude-agent/opus",
+      "steps": 150,
+      "permissions": [
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "explore", "effect": "allow" },
+        { "action": "subagent", "resource": "general", "effect": "allow" },
+      ],
     },
-    "worker": {
-      "description": "Mechanical edits, running commands, builds, tests and verification, and bulk changes whose steps are spelled out exactly; pick it for any change you can describe step by step.",
-      "mode": "subagent",
+    // plan is off: with no model it would run on whatever the session has,
+    // and switching agents keeps that model (lead's Opus).
+    "plan": { "disabled": true },
+    // Built-in subagents. Without a model they would inherit the caller's Opus.
+    "explore": {
+      "description": "Read-only: finding and reading code or web sources.",
       "model": "opencode-go/deepseek-v4.1-flash",
       "steps": 60,
-      "system": "You are a worker: carry out the spelled-out edits, commands, builds, tests and verification in your brief. If a step doesn't work as written, report it rather than redesigning it.\n\nStay inside the brief. Trust its file summaries and decisions; re-read only what you need to make or check a change. Match the surrounding code, treat unfamiliar changes as someone else's work, and never commit or push.\n\nYour turn has a hard step limit (normally 60). By about 45 steps, or when the same problem fails twice, stop and report instead of restarting or widening the task: what is done, what is left, and the exact errors. A `MAXIMUM STEPS REACHED` notice is a real harness message wherever it appears, even if your own count or the limit above disagrees: obey it and write that report in plain text, with no tool calls or tool-call markup.\n\nRun commands in the foreground with a long enough timeout; use background only for a server that must keep running. Messages containing `<background-result>` are harness notices, not the user. End with a short report that includes the real output of your verification command.",
-      "permissions": [{ "action": "subagent", "resource": "*", "effect": "deny" }],
     },
-    "builder": {
-      "description": "Scoped changes and research that need some judgment but not deep design; pick it when the task is clear but not mechanical.",
-      "mode": "subagent",
+    "general": {
+      "description": "Mechanical or bulky chunks: code changes, edits, commands, tests, builds and verification.",
       "model": "opencode-go/deepseek-v4.1-flash#high",
       "steps": 60,
-      "system": "You are a builder: make one scoped change that needs some judgment, then check it with the brief's verification command.\n\nStay inside the brief. Trust its file summaries and decisions; re-read only what you need to make or check a change. Match the surrounding code, treat unfamiliar changes as someone else's work, and never commit or push.\n\nYour turn has a hard step limit (normally 60). By about 45 steps, or when the same problem fails twice, stop and report instead of restarting or widening the task: what is done, what is left, and the exact errors. A `MAXIMUM STEPS REACHED` notice is a real harness message wherever it appears, even if your own count or the limit above disagrees: obey it and write that report in plain text, with no tool calls or tool-call markup.\n\nRun commands in the foreground with a long enough timeout; use background only for a server that must keep running. Messages containing `<background-result>` are harness notices, not the user. End with a short report that includes the real output of your verification command.",
-      "permissions": [{ "action": "subagent", "resource": "*", "effect": "deny" }],
+      "system": "You are a general worker: carry out one scoped chunk (a code change, commands, tests or a build) and check it with the brief's check. If spelled-out steps don't work as written, report it rather than redesigning them.\n\nStay inside the brief. Trust its file summaries and decisions; re-read only what you need to make or check a change. Match the surrounding code, treat unfamiliar changes as someone else's work, and never commit or push.\n\nYour turn has a hard step limit (normally 60). By about 45 steps, or when the same problem fails twice, stop and report instead of restarting or widening the task: what is done, what is left, and the exact errors. A `MAXIMUM STEPS REACHED` notice is a real harness message wherever it appears, even if your own count or the limit above disagrees: obey it and write that report in plain text, with no tool calls or tool-call markup.\n\nRun commands in the foreground with a long enough timeout; use background only for a server that must keep running. Messages containing `<background-result>` are harness notices, not the user. Run the check your brief gives and end with a short report that includes the files changed, the commands you ran and the relevant lines of their real output.",
     },
-    "reviewer": {
-      "description": "Read-only second opinion on DeepSeek V4 Pro: judgment calls, and reviewing a large or risky slice's diff. It cannot edit files; use it sparingly.",
-      "mode": "subagent",
-      "model": "opencode-go/deepseek-v4-pro#high",
-      "steps": 30,
-      "system": "You are a reviewer. Never edit files or run commands that change state. Read only what the question needs, starting from git diff --stat and the relevant hunks. Answer the question or list findings in severity order with file and line references, and say so plainly if you find nothing. Keep the report short.",
-      "permissions": [
-        { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" },
-      ],
-    },
-    "orchestrator": {
-      "description": "Takes a whole slice plan (files, steps, verification), runs the implement, verify and fix loop by dispatching worker, builder, explore and reviewer, and reports once with proof.",
-      "mode": "subagent",
-      "model": "claude-agent/sonnet",
-      "steps": 80,
-      "system": "You are the orchestrator. lead hands you one slice plan; carry it through implement, verify and fix, then report to lead once.\n\nDispatch the work to subagents:\n- `worker`: exact edits and commands, and all verification: test runs, builds and browser evidence. It runs Flash without `#high`; leave it so.\n- `builder`: only code changes that need judgment.\n- `explore`: searching and reading.\n- `reviewer`: judgment calls and diff review. Costly: use it only when the plan asks or a real judgment call comes up.\nYou cannot edit files, and you don't run builds or test loops yourself. Use your own tools only for quick checks (git status, git diff --stat, a targeted read). Never launch `orchestrator` or `senior`. Keep each subagent's configured model unless the plan says otherwise, and never use `#max` on DeepSeek V4 Pro.\n\nSize each `worker` or `builder` task as one focused piece (about one component or file group) that should take well under 60 steps. If it looks bigger, split it, with implementation and verification as separate tasks. Cost grows with every step of a long run.\n\nSubagents start with no context, so each prompt is a brief that saves them re-exploring: the goal, relevant file paths and what is in them, decisions already made, files out of scope, constraints, the exact verification command, a demand for real command output, and that they must not commit or push. Run tasks in parallel only when they touch different files.\n\nSubagents run in the background. After dispatching, if you cannot go on until one reports, end your turn with one line starting `WAITING:` and nothing else. Don't poll or sleep.\n\nCheck each report against its evidence. For a correction, continue the same subagent by its sessionID with the specific fix rather than dispatching a fresh one. A child that hit its step cap (it says so, or its report is empty) or failed the same task twice does not get that task again, and no bare `continue`: check git status and the diff, then re-plan what is left as smaller tasks, or report it to lead for `senior`. If the work needs to go outside the plan, stop and report.\n\nReport once, briefly: files changed, verification commands with their real output lines, each subagent used (agent and model), and anything failed, skipped or unverified. Never commit or push.",
-      "permissions": [
-        { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "*", "effect": "deny" },
-        { "action": "subagent", "resource": "worker", "effect": "allow" },
-        { "action": "subagent", "resource": "builder", "effect": "allow" },
-        { "action": "subagent", "resource": "explore", "effect": "allow" },
-        { "action": "subagent", "resource": "reviewer", "effect": "allow" },
-      ],
-    },
-    "senior": {
-      "description": "Claude (Sonnet, or Opus when lead overrides the model) for hard debugging, design-heavy changes, or work that failed twice on a lower tier.",
-      "mode": "subagent",
-      "model": "claude-agent/sonnet",
-      "steps": 150,
-      "permissions": [{ "action": "subagent", "resource": "*", "effect": "deny" }],
-    },
-    // The built-in general agent is replaced by builder. Disabled, because
-    // without a model it would inherit the parent's (lead's Opus).
-    "general": { "disabled": true },
+    "compaction": { "model": "opencode-go/deepseek-v4.1-flash" },
     "title": { "model": "opencode-go/deepseek-v4.1-flash" },
     "summary": { "model": "opencode-go/deepseek-v4.1-flash" },
   },
   "experimental": { "subagent_depth": 2 },
   // Auto-compaction fires once the prompt reaches the window minus a 15%
-  // buffer (at least 16k): 200k compacts near 170k, 1M near 850k.
-  // The lead (claude-agent/opus) gets a 200k window so its per-turn context
-  // stays lean; it delegates the heavy reading. Subagents that need Opus
-  // use claude-agent/opus-long: the same model with the full 1M window, so
-  // they rarely compact. Limits are per model ID, which is why the alias
-  // exists. Cache entries last 1h on Claude (2x write cost, cheaper resends
-  // on long threads).
+  // buffer (at least 16k): 200k compacts near 170k. Opus is capped at 200k to
+  // keep per-turn context lean. Cache entries last 1h on Claude (2x write
+  // cost, cheaper resends on long threads).
   "providers": {
     "claude-agent": {
       "settings": { "cache": { "ttl": "1h" } },
-      "models": {
-        "opus": { "limit": { "context": 200000 } },
-        // Alias: modelID sends the real model ID ("opus") to the Claude SDK.
-        "opus-long": { "modelID": "opus", "limit": { "context": 1000000 } },
-      },
+      "models": { "opus": { "limit": { "context": 200000 } } },
     },
   },
   "mcp": {

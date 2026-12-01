@@ -1,22 +1,21 @@
 #!/bin/sh
-# One line of Claude plan and OpenCode Go usage, plus advice flags naming the limit.
+# One line of Claude plan and OpenCode Go usage, ending in two answers.
 # Logs each run to ~/.local/state/ai-usage.log (machine-local, never committed),
 # skipping a line identical to one logged in the last 60s.
 # Always exits 0; a source that fails prints as "unknown".
 #
-# Claude (what lead does with each flag is in agents/lead.md):
-#   conserve(week)    week used more than 10 points over pace, or 90% or more
-#   conserve(5h)      session 80% or more
-#   conserve(unknown) no reading now, and none logged in the last hour
-#   open              week more than 10 points under pace and session under 70%
-#   normal            otherwise
-# OpenCode Go, per window:
-#   go-tight(5h)      80% or more, or limited
-#   go-tight(week), go-tight(month)
-#                     80% or more, limited, or more than 10 points over pace
+# What lead does with the answers is in agents/lead.md.
+# claude: tight  week used more than 25 points over pace or 90% or more, session
+#                80% or more, or no reading now and none logged in the last hour
+#         room   otherwise
+# go:     tight  5h window 80% or more, any window limited, week used more than
+#                15 points over pace, or month more than 15 points over pace
+#                while the 5h window is at 50% or more
+#         ok     otherwise, including no Go reading. Month ahead of pace alone
+#                is ok: Flash barely moves the month.
 
 if [ $# -gt 0 ]; then
-  echo "usage: ai-usage (takes no arguments; see the comments in the script for the advice flags)"
+  echo "usage: ai-usage (takes no arguments; see the comments in the script for the rules)"
   exit 0
 fi
 
@@ -119,8 +118,8 @@ rolling=$(go_window rolling)
 weekly=$(go_window weekly)
 monthly=$(go_window monthly)
 
-go_flags=
-go_part=unknown
+go=ok
+go_part="go unknown"
 if [ -n "$rolling" ] && [ -n "$weekly" ] && [ -n "$monthly" ]; then
   r_pct=${rolling%% *}; r_rest=${rolling#* }; r_lim=${r_rest%% *}
   w_pct=${weekly%% *}; w_rest=${weekly#* }; w_lim=${w_rest%% *}; w_reset=${w_rest#* }
@@ -137,37 +136,27 @@ if [ -n "$rolling" ] && [ -n "$weekly" ] && [ -n "$monthly" ]; then
     go_mo_pace=$(pace $((m_reset / 1000)) 2592000)
     go_part="$go_part (pace ${go_mo_pace}%)"
   fi
-  # tight <name> <percent> <limited> [pace]
-  tight() {
-    if [ "$2" -ge 80 ] || [ "$3" = true ] || { [ -n "${4:-}" ] && [ "$2" -gt $(($4 + 10)) ]; }; then
-      go_flags="$go_flags,go-tight($1)"
-    fi
-  }
-  tight month "$m_pct" "$m_lim" "$go_mo_pace"
-  tight week "$w_pct" "$w_lim" "$go_wk_pace"
-  tight 5h "$r_pct" "$r_lim"
+  # over <percent> <pace>: more than 15 points over a known pace.
+  over() { [ -n "$2" ] && [ "$1" -gt $(($2 + 15)) ]; }
+  if [ "$r_pct" -ge 80 ] || [ "$r_lim" = true ] || [ "$w_lim" = true ] || [ "$m_lim" = true ] ||
+    over "$w_pct" "$go_wk_pace" || { [ "$r_pct" -ge 50 ] && over "$m_pct" "$go_mo_pace"; }; then
+    go=tight
+  fi
 fi
 
+claude=tight
 if [ -n "$sess" ] && [ -n "$week" ]; then
   s_used=${sess%% *}; s_pace=${sess#* }
   cw_used=${week%% *}; cw_pace=${week#* }
   claude_part="claude session ${s_used}% (pace ${s_pace}%) week ${cw_used}% (pace ${cw_pace}%)$cached"
-  advice=
-  if [ "$cw_used" -gt $((cw_pace + 10)) ] || [ "$cw_used" -ge 90 ]; then advice="conserve(week)"; fi
-  if [ "$s_used" -ge 80 ]; then advice="${advice:+$advice,}conserve(5h)"; fi
-  if [ -z "$advice" ]; then
-    if [ "$cw_used" -lt $((cw_pace - 10)) ] && [ "$s_used" -lt 70 ]; then
-      advice=open
-    else
-      advice=normal
-    fi
+  if [ "$cw_used" -le $((cw_pace + 25)) ] && [ "$cw_used" -lt 90 ] && [ "$s_used" -lt 80 ]; then
+    claude=room
   fi
 else
   claude_part="claude unknown"
-  advice="conserve(unknown)"
 fi
 
-line="$claude_part | $go_part | advice: $advice$go_flags"
+line="$claude_part | $go_part | claude: $claude | go: $go"
 echo "$line"
 
 # utc <epoch>: BSD date first, then GNU.
