@@ -106,7 +106,7 @@ unclear; update it when workflows change.
   ```
 - **Shared via Stow**: `.zshenv` (PATH), `.zshrc`, `~/.ssh/config`, Neovim
   baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc`,
-  `AGENTS.md` and `plugins/beancounter`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
+  `AGENTS.md`, `plugins/beancounter` and `skills/fan-out`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
   `~/.claude` itself stays a real directory: sessions, projects, plugins,
   caches, and `settings.local.json` (per-machine overrides) never leave the
   machine.
@@ -142,6 +142,13 @@ reset, limited), a verdict (`claude: room|tight`, `go: ok|tight`) and recent
 steps and tokens by agent and model. Each pool is a module in `pools/`, so a
 new subscription means adding one. `ai-usage` and `ai-report` give the same
 numbers in the terminal.
+
+The `fan-out` skill (`~/.config/opencode/skills/fan-out/SKILL.md`) is how the
+big model splits work: it checks `beancounter`, picks each chunk's model from a
+small roster (cheap Flash, mid Sonnet or DeepSeek V4 Pro, big Opus), briefs the
+chunks and synthesizes the results. OpenCode offers it when work is big enough;
+type `@fan-out` to load it explicitly. Changing subscriptions means editing the
+roster and the `model` lines in `opencode.jsonc`, plus a `pools/` module.
 - **On ghost**: run `opencode` (TUI) or the desktop app — both auto-connect to
   the local service.
 - **On silence (desktop)**: connect OpenCode Desktop to ghost over Tailscale.
