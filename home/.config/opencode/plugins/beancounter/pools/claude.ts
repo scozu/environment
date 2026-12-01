@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { claudeResetEpoch, runCommand } from "../lib"
-import { pacePercent, type Ctx, type Pool, type PoolReading, type Window } from "./types"
+import { pacePercent, projectedPercent, type Ctx, type Pool, type PoolReading, type Window } from "./types"
 
 const SESSION_SECONDS = 18000
 const WEEK_SECONDS = 604800
@@ -96,6 +96,7 @@ function toReading(reading: Reading, source: PoolReading["source"], now: number)
     name,
     usedPercent: fields.used,
     pacePercent: fields.pace,
+    projectedPercent: projectedPercent(fields.used, fields.pace),
     resetsAt: fields.resetsAt ? new Date(fields.resetsAt).toISOString() : undefined,
     limited: fields.used >= 100,
   })

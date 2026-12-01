@@ -15,6 +15,8 @@ export interface Window {
   usedPercent: number
   /** Percent of the window already elapsed; absent when the reset is unknown. */
   pacePercent?: number
+  /** Where used ends up at reset at the current rate (used x 100 / pace); absent early in a window. */
+  projectedPercent?: number
   /** ISO timestamp of the next reset, when known. */
   resetsAt?: string
   limited: boolean
@@ -30,6 +32,8 @@ export interface PoolReading {
   readAt?: string
   /** Age of a reused reading, in seconds. */
   ageSeconds?: number
+  /** Why the verdict is tight, in a few words. */
+  reason?: string
   /** Why a reading is missing or could not be refreshed. */
   note?: string
 }
@@ -43,4 +47,10 @@ export interface Pool {
 export function pacePercent(nowMs: number, resetMs: number, windowSeconds: number): number {
   const pace = Math.floor(((nowMs - (resetMs - windowSeconds * 1000)) * 100) / (windowSeconds * 1000))
   return Math.min(100, Math.max(0, pace))
+}
+
+/** Used at reset at the current rate, once enough of the window has passed to say. */
+export function projectedPercent(used: number, pace: number | undefined): number | undefined {
+  if (pace === undefined || pace < 10) return undefined
+  return Math.round((used * 100) / pace)
 }

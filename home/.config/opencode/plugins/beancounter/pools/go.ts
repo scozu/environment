@@ -2,10 +2,9 @@
 //
 // The limits live behind the server's own HTTP API and no plugin call exposes
 // them, so this shells out to `opencode api get`, exactly like ai-usage. No
-// reading is "ok": Flash barely moves the month, so an unknown Go reading must
-// not block model choice.
+// reading is "ok", so an unknown Go reading never blocks model choice.
 import { runCommand } from "../lib"
-import { pacePercent, type Ctx, type Pool, type PoolReading, type Window } from "./types"
+import { pacePercent, projectedPercent, type Ctx, type Pool, type PoolReading, type Window } from "./types"
 
 const WINDOWS = [
   { key: "rolling", name: "5h", seconds: 18000, paceKnown: false },
@@ -66,28 +65,29 @@ export const go: Pool = {
         name: window.name,
         usedPercent: value.percent,
         pacePercent: pace,
+        projectedPercent: projectedPercent(value.percent, pace),
         resetsAt: value.resetsAt !== undefined ? new Date(value.resetsAt).toISOString() : undefined,
         limited: value.limited,
       }
     })
 
     // ai-usage's rules: 5h at 80%+, any window limited, week more than 15
-    // points over pace, or month more than 15 points over pace while 5h is at
-    // 50%+. Month ahead of pace alone is ok.
+    // points over pace, or the month projected to end at 110%+ of its limit.
     const over = (used: number, pace: number | undefined) => pace !== undefined && used > pace + 15
-    const weeklyPace = windows.find((w) => w.name === "week")?.pacePercent
-    const monthlyPace = windows.find((w) => w.name === "month")?.pacePercent
-    const tight =
-      limits.rolling.percent >= 80 ||
-      limits.rolling.limited ||
-      limits.weekly.limited ||
-      limits.monthly.limited ||
-      over(limits.weekly.percent, weeklyPace) ||
-      (limits.rolling.percent >= 50 && over(limits.monthly.percent, monthlyPace))
+    const week = windows.find((w) => w.name === "week")!
+    const month = windows.find((w) => w.name === "month")!
+    const reasons = [
+      limits.rolling.limited || limits.weekly.limited || limits.monthly.limited ? "a window is limited" : undefined,
+      limits.rolling.percent >= 80 ? `5h at ${limits.rolling.percent}%` : undefined,
+      over(week.usedPercent, week.pacePercent) ? `week ${week.usedPercent}% vs pace ${week.pacePercent}%` : undefined,
+      (month.projectedPercent ?? 0) >= 110 ? `month on track for ${month.projectedPercent}% by reset` : undefined,
+    ].filter((reason): reason is string => reason !== undefined)
+    const tight = reasons.length > 0
 
     return {
       pool: "go",
       verdict: tight ? "tight" : "ok",
+      ...(tight ? { reason: reasons.join("; ") } : {}),
       windows,
       source: "live",
       readAt: new Date(now).toISOString(),

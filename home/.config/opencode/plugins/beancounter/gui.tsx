@@ -42,6 +42,7 @@ const definition = Plugin.define({
       "window.short.month": "monthly",
       "limit.used": "{{used}}% used",
       "limit.pace": "pace {{pace}}%",
+      "limit.projected": "on track for {{projected}}%",
       "limit.limited": "limited",
       "limit.resetsAt": "Resets in {{age}} · {{date}}",
       "limit.resetting": "Resetting now",
@@ -219,6 +220,12 @@ function Limit(props: { window: Window; now: number; first: boolean }) {
             <Dot />
             <span style={detail}>{ctx.t("limit.pace", { pace: props.window.pacePercent! })}</span>
           </Show>
+          <Show when={(props.window.projectedPercent ?? 0) >= 100}>
+            <Dot />
+            <span style={{ color: color.warning }}>
+              {ctx.t("limit.projected", { projected: props.window.projectedPercent! })}
+            </span>
+          </Show>
           <Show when={props.window.limited}>
             <Dot />
             <span style={{ color: color.danger }}>{ctx.t("limit.limited")}</span>
@@ -241,6 +248,10 @@ function Pool(props: { reading: PoolReading; now: number }) {
           <span style={{ color: props.reading.verdict === "tight" ? color.warning : color.success }}>
             {ctx.t(`verdict.${props.reading.verdict}`)}
           </span>
+          <Show when={props.reading.verdict === "tight" && props.reading.reason}>
+            <Dot />
+            {props.reading.reason}
+          </Show>
           <Show when={props.reading.source === "log"}>
             <Dot />
             {ctx.t("pool.logged")}

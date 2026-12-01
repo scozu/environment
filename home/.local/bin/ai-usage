@@ -9,10 +9,10 @@
 #                80% or more, or no reading now and none logged in the last hour
 #         room   otherwise
 # go:     tight  5h window 80% or more, any window limited, week used more than
-#                15 points over pace, or month more than 15 points over pace
-#                while the 5h window is at 50% or more
-#         ok     otherwise, including no Go reading. Month ahead of pace alone
-#                is ok: Flash barely moves the month.
+#                15 points over pace, or the month projected to run out before it
+#                resets: at the current rate it ends at 110% or more (used x
+#                100 / pace, once at least 10% of the month has passed)
+#         ok     otherwise, including no Go reading
 
 if [ $# -gt 0 ]; then
   echo "usage: ai-usage (takes no arguments; see the comments in the script for the rules)"
@@ -139,7 +139,8 @@ if [ -n "$rolling" ] && [ -n "$weekly" ] && [ -n "$monthly" ]; then
   # over <percent> <pace>: more than 15 points over a known pace.
   over() { [ -n "$2" ] && [ "$1" -gt $(($2 + 15)) ]; }
   if [ "$r_pct" -ge 80 ] || [ "$r_lim" = true ] || [ "$w_lim" = true ] || [ "$m_lim" = true ] ||
-    over "$w_pct" "$go_wk_pace" || { [ "$r_pct" -ge 50 ] && over "$m_pct" "$go_mo_pace"; }; then
+    over "$w_pct" "$go_wk_pace" ||
+    { [ -n "$go_mo_pace" ] && [ "$go_mo_pace" -ge 10 ] && [ $((m_pct * 100)) -ge $((go_mo_pace * 110)) ]; }; then
     go=tight
   fi
 fi
