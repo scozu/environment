@@ -3,17 +3,20 @@
 // and agents. Data comes from the server part through the Beancounter RPC, which
 // reuses the tool's five-minute cache, so refreshing here never runs `claude -p`
 // more often than the tool does.
-import { For, Show, createSignal, onCleanup, type JSX } from "solid-js"
+import { For, Match, Show, Switch, createSignal, onCleanup, type JSX } from "solid-js"
 import { Command, MenuItem, Panel, Plugin, usePlugin, type PanelTab } from "@opencode/plugin/gui"
 import { Beancounter } from "./rpc"
 import type { PoolReading, Window } from "./pools/types"
 
 // A clock with a counterclockwise arrow, as the Console marks reset times. The
 // app's icon catalog has no such icon.
+// Provider marks, as the Console shows them: Anthropic from models.dev, Go from the Console.
+import anthropic from "./logos/anthropic.svg?raw"
+import goLogo from "./logos/opencode-go.webp?inline"
 const history = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.65-3.93L2.5 5.7"/><path d="M2.5 2.7v3h3"/><path d="M8 5.25V8l2 1.25"/></svg>`
 
 const definition = Plugin.define({
-  icons: { history },
+  icons: { history, anthropic },
   i18n: {
     en: {
       "panel.title": "Beancounter",
@@ -21,8 +24,8 @@ const definition = Plugin.define({
       "panel.loading": "Reading…",
       "panel.empty": "Nothing to show yet.",
       "panel.error": "Couldn't read usage: {{message}}",
-      "hero.read": "read {{age}} ago",
-      "hero.readNow": "read just now",
+      "hero.read": "Last updated {{age}} ago",
+      "hero.readNow": "Last updated just now",
       "pool.claude": "Claude",
       "pool.go": "OpenCode Go",
       "pool.none": "No limits to show.",
@@ -321,6 +324,42 @@ function RangeToggle(props: { value: Range; onChange: (range: Range) => void }) 
 interface Share {
   name: string
   tokens: number
+  /** Provider ID, for the logo; agents have none. */
+  provider?: string
+}
+
+/** A 28px tile: the provider's mark when known, else the name's first letters. */
+function Logo(props: { name: string; provider?: string }) {
+  const ctx = usePlugin<typeof definition>()
+  const tile = {
+    display: "grid",
+    "place-items": "center",
+    flex: "none",
+    width: "28px",
+    height: "28px",
+    "border-radius": "6px",
+    overflow: "hidden",
+    background: color.bg,
+    "box-shadow": `inset 0 0 0 0.5px ${color.border}`,
+    color: color.muted,
+    "font-size": "11px",
+    "font-weight": 530,
+    "text-transform": "uppercase",
+  } as const
+  return (
+    <span aria-hidden="true" style={tile}>
+      <Switch fallback={props.name.slice(0, 2)}>
+        <Match when={props.provider === "opencode-go"}>
+          <img src={goLogo} alt="" width={28} height={28} draggable={false} style={{ display: "block" }} />
+        </Match>
+        <Match when={props.provider === "claude-agent" || props.provider === "anthropic"}>
+          <span style={{ color: color.text, display: "flex" }}>
+            <ctx.ui.Icon name={ctx.icons.anthropic} size="normal" />
+          </span>
+        </Match>
+      </Switch>
+    </span>
+  )
 }
 
 /** Top five by tokens, each as a share of every token in the range. */
@@ -344,25 +383,7 @@ function Shares(props: { rows: Share[]; total: number }) {
               "border-top": index() === 0 ? "none" : `0.5px solid ${color.divider}`,
             }}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                display: "grid",
-                "place-items": "center",
-                flex: "none",
-                width: "28px",
-                height: "28px",
-                "border-radius": "6px",
-                background: color.bg,
-                border: `0.5px solid ${color.border}`,
-                color: color.muted,
-                "font-size": "11px",
-                "font-weight": 530,
-                "text-transform": "uppercase",
-              }}
-            >
-              {row.name.slice(0, 2)}
-            </span>
+            <Logo name={row.name} provider={row.provider} />
             <span title={row.name} style={{ ...ellipsis, ...text.strong, flex: 1, "min-width": 0 }}>
               {row.name}
             </span>
@@ -374,14 +395,19 @@ function Shares(props: { rows: Share[]; total: number }) {
   )
 }
 
-/** One row per model: "provider/model#variant" without provider or variant. */
+/** One row per provider and model: "provider/model#variant" without the variant. */
 function modelShares(rows: (Tokens & { model: string })[]): Share[] {
-  const models = new Map<string, number>()
+  const models = new Map<string, Share>()
   for (const row of rows) {
-    const name = row.model.slice(row.model.indexOf("/") + 1).split("#")[0]!
-    models.set(name, (models.get(name) ?? 0) + row.tokens.total)
+    const slash = row.model.indexOf("/")
+    const provider = slash > 0 ? row.model.slice(0, slash) : undefined
+    const name = row.model.slice(slash + 1).split("#")[0]!
+    const key = `${provider}/${name}`
+    const share = models.get(key) ?? { name, provider, tokens: 0 }
+    share.tokens += row.tokens.total
+    models.set(key, share)
   }
-  return [...models].map(([name, tokens]) => ({ name, tokens }))
+  return [...models.values()]
 }
 
 function Usage() {
@@ -451,7 +477,7 @@ function Usage() {
               <ctx.ui.IconButton
                 icon="refresh"
                 label={ctx.t("panel.refresh")}
-                variant="ghost-muted"
+                variant="neutral"
                 busy={loading()}
                 onClick={() => void load(range())}
               />
@@ -486,7 +512,11 @@ function Usage() {
               >
                 <Shares rows={modelShares(current().byModel)} total={current().total.tokens.total} />
               </Card>
-              <Card title={ctx.t("agents.title")} subtitle={subtitle()}>
+              <Card
+                title={ctx.t("agents.title")}
+                subtitle={subtitle()}
+                action={<RangeToggle value={range()} onChange={chooseRange} />}
+              >
                 <Shares
                   rows={current().byAgent.map((row) => ({ name: row.agent, tokens: row.tokens.total }))}
                   total={current().total.tokens.total}
