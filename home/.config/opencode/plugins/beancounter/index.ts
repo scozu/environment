@@ -36,7 +36,7 @@ export default Plugin.define({
         description:
           "Current usage limits and headroom per pool (Claude, OpenCode Go), and recent usage by agent and model. " +
           "Call this before choosing models: it reports each pool's windows with used percent, pace, reset time and " +
-          "whether it is limited, plus a verdict (room/tight for Claude, ok/tight for Go). Set report to false to skip " +
+          "whether it is limited, plus a verdict per pool: room or ok (no constraint), ahead (on track to overshoot before reset: still usable, prefer the other pool only for borderline work), tight (at or near a hard limit now: move work off it), with a reason. Set report to false to skip " +
           "the recent-usage section.",
         input: {
           type: "object",

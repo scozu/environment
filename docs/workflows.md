@@ -138,7 +138,7 @@ model they inherit the session's.
 
 The `beancounter` plugin (`~/.config/opencode/plugins/beancounter`) adds a
 `beancounter` tool that any agent can call: each pool's windows (used %, pace,
-reset, limited), a verdict (`claude: room|tight`, `go: ok|tight`) and recent
+reset, limited), a verdict per pool (`room`/`ok`, `ahead` when on track to overshoot, `tight` near a hard limit) and recent
 steps and tokens by agent and model. Each pool is a module in `pools/`, so a
 new subscription means adding one. `ai-usage` and `ai-report` give the same
 numbers in the terminal.

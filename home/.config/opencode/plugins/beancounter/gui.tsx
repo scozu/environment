@@ -31,6 +31,7 @@ const definition = Plugin.define({
       "pool.logged": "from the usage log",
       "verdict.room": "Room to spare",
       "verdict.ok": "OK",
+      "verdict.ahead": "Ahead of pace",
       "verdict.tight": "Tight",
       "window.session": "Session",
       "window.week": "Weekly",
@@ -245,10 +246,10 @@ function Pool(props: { reading: PoolReading; now: number }) {
       title={ctx.t(`pool.${props.reading.pool}` as "pool.go")}
       subtitle={
         <>
-          <span style={{ color: props.reading.verdict === "tight" ? color.warning : color.success }}>
+          <span style={{ color: props.reading.verdict === "tight" ? color.danger : props.reading.verdict === "ahead" ? color.warning : color.success }}>
             {ctx.t(`verdict.${props.reading.verdict}`)}
           </span>
-          <Show when={props.reading.verdict === "tight" && props.reading.reason}>
+          <Show when={props.reading.reason}>
             <Dot />
             {props.reading.reason}
           </Show>

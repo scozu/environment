@@ -100,12 +100,24 @@ function toReading(reading: Reading, source: PoolReading["source"], now: number)
     resetsAt: fields.resetsAt ? new Date(fields.resetsAt).toISOString() : undefined,
     limited: fields.used >= 100,
   })
-  // Same rules as ai-usage's header: week more than 25 points over pace, week
-  // at 90% or more, session at 80% or more is tight; otherwise room.
-  const tight = !(reading.week.used <= reading.week.pace + 25 && reading.week.used < 90 && reading.session.used < 80)
+  // Same rules as ai-usage's header. tight: week at 90%+ or session at 80%+.
+  // ahead: week more than 25 points over pace, or on track for 110%+ once 30%
+  // of the week has passed (earlier projections swing too much).
+  const { week, session } = reading
+  const weekProjected = week.pace >= 30 ? projectedPercent(week.used, week.pace) : undefined
+  const hard = [
+    week.used >= 90 ? `week at ${week.used}%` : undefined,
+    session.used >= 80 ? `session at ${session.used}%` : undefined,
+  ].filter((reason): reason is string => reason !== undefined)
+  const soft = [
+    week.used > week.pace + 25 ? `week ${week.used}% vs pace ${week.pace}%` : undefined,
+    (weekProjected ?? 0) >= 110 ? `week on track for ${weekProjected}% by reset` : undefined,
+  ].filter((reason): reason is string => reason !== undefined)
+  const reasons = hard.length > 0 ? hard : soft
   return {
     pool: "claude",
-    verdict: tight ? "tight" : "room",
+    verdict: hard.length > 0 ? "tight" : soft.length > 0 ? "ahead" : "room",
+    ...(reasons.length > 0 ? { reason: reasons.join("; ") } : {}),
     windows: [window("session", reading.session), window("week", reading.week)],
     source,
     readAt: new Date(reading.at).toISOString(),
@@ -143,6 +155,7 @@ export const claude: Pool = {
     return {
       pool: "claude",
       verdict: "tight",
+      reason: "no reading",
       windows: [],
       source: "none",
       note: "no Claude reading now, and none logged in the last hour",

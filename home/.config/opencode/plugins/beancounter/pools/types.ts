@@ -6,7 +6,10 @@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Ctx = any
 
-export type Verdict = "room" | "tight" | "ok"
+// ok/room: no constraint. ahead: on track to overshoot before reset; still
+// usable, prefer the other pool for borderline work. tight: at or near a hard
+// limit now; move work off it.
+export type Verdict = "room" | "ok" | "ahead" | "tight"
 
 export interface Window {
   /** "session", "week", "5h", "month" */
@@ -32,7 +35,7 @@ export interface PoolReading {
   readAt?: string
   /** Age of a reused reading, in seconds. */
   ageSeconds?: number
-  /** Why the verdict is tight, in a few words. */
+  /** Why the verdict is ahead or tight, in a few words. */
   reason?: string
   /** Why a reading is missing or could not be refreshed. */
   note?: string

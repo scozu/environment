@@ -7,37 +7,49 @@ You are the big model. Think, decide and review; let cheaper models do the bulk.
 
 ## 1. Check headroom
 
-Call the `beancounter` tool (`report: false`) at the start, and again before a
-large batch. Each pool has a verdict: Claude `room|tight`, Go `ok|tight`.
+Call the `beancounter` tool (`report: false`) at the start, and again before
+each large batch. Each pool has a verdict and a reason:
 
-## 2. Roster
+- `room` (Claude) / `ok` (Go): no constraint.
+- `ahead`: on track to overshoot before reset. Still usable; it only tips
+  borderline chunks to the other pool.
+- `tight`: at or near a hard limit now. Move work off it.
 
-Pick each chunk's model from this table and pass it as the subagent's `model`
-(`provider/model#variant`). When the subscriptions change, edit this table and
-the `model` lines in `opencode.jsonc`; nothing else.
+## 2. Pick by difficulty first
 
-| Tier | Use for | Go ok | Go tight, Claude has room |
-| --- | --- | --- | --- |
-| cheap | lookups, reading code, docs, logs (`explore`) | `opencode-go/deepseek-v4.1-flash#low` | `claude-agent/haiku` |
-| cheap | mechanical edits, commands, tests, builds (`general`) | `opencode-go/deepseek-v4.1-flash` | `claude-agent/haiku` |
-| cheap+ | ordinary code changes (`general`) | `opencode-go/deepseek-v4.1-flash#high` | `claude-agent/haiku` |
-| mid | tricky changes, debugging, reviews of risky diffs | `claude-agent/sonnet`, or `opencode-go/deepseek-v4-pro#high` when Claude is tight | `claude-agent/sonnet` |
-| big | a hard, self-contained design or debugging chunk | `claude-agent/opus`, only when Claude has room | same |
+Pass the model as the subagent's `model` (`provider/model#variant`). When the
+subscriptions change, edit this table and the `model` lines in
+`opencode.jsonc`; nothing else.
 
-Never use `#max`. Go's Haiku costs about 11x Flash against Go's limits: don't
-use it; Haiku comes from the Claude subscription (`claude-agent/haiku`).
+| Chunk | Model | Pool |
+| --- | --- | --- |
+| lookups: finding and reading code, docs, logs (`explore`) | `opencode-go/deepseek-v4.1-flash#low` | Go |
+| mechanical: edits spelled out, commands, tests, builds (`general`) | `opencode-go/deepseek-v4.1-flash` | Go |
+| ordinary code changes with a clear brief (`general`) | `opencode-go/deepseek-v4.1-flash#high` | Go |
+| harder: tricky changes, debugging, reviews of risky diffs | `claude-agent/sonnet` | Claude |
+| hardest: a self-contained design or deep debugging chunk | `claude-agent/opus` | Claude |
 
-## 3. Route
+Go is far cheaper per request, so it carries the bulk. Claude carries the work
+that needs judgment. Never use `#max`, and never Go's Haiku (about 11x Flash
+against Go's limits). Move a chunk up one row only after it failed once, or
+when it plainly needs judgment.
 
-- Default to the cheapest tier that can do the chunk. Move a chunk up one tier
-  only after it failed once on the lower tier, or when it plainly needs judgment.
-- Go tight, Claude room: use the right-hand column. Go's `reason` says why (for
-  example "month on track for 227% by reset"). Claude Pro's limits are small,
-  so call `beancounter` again before each batch and switch back to Go models as
-  soon as Claude turns tight.
-- Claude tight, Go ok: no `claude-agent/*` subagents; mid goes to DeepSeek V4
-  Pro. Keep your own replies short.
-- Both tight: tell the user, do only what can't wait, on Flash.
+## 3. Let usage adjust the edges
+
+Usage never moves bulk work wholesale; it shifts the borderline and the fallbacks.
+
+- Go `ahead`, Claude has room: keep lookups and mechanical work on Flash. Send
+  borderline ordinary changes (shared or core code, unclear scope) up to
+  Sonnet. Avoid DeepSeek V4 Pro (heavy on Go). Brief carefully so Flash chunks
+  succeed first time; retries are what burn Go.
+- Go `tight`: Haiku (`claude-agent/haiku`) takes lookups and mechanical work
+  until Go recovers; ordinary changes go to Sonnet.
+- Claude `ahead`: harder chunks still go to Sonnet; keep Opus for the hardest.
+  Borderline chunks stay on Flash `#high`.
+- Claude `tight`: no `claude-agent/*` subagents. Harder chunks go to
+  `opencode-go/deepseek-v4-pro#high`, the hardest you do yourself. Keep replies
+  short.
+- Both `tight`: tell the user; do only what can't wait, on Flash.
 - In `plan` (read-only), dispatch only `explore`.
 
 ## 4. Brief each chunk

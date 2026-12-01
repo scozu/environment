@@ -5,13 +5,18 @@
 # Always exits 0; a source that fails prints as "unknown".
 #
 # The beancounter OpenCode plugin (plugins/beancounter) gives agents the same answers.
-# claude: tight  week used more than 25 points over pace or 90% or more, session
-#                80% or more, or no reading now and none logged in the last hour
+# tight means a hard limit now: move work off the pool. ahead means on track to
+# overshoot before reset: still usable, prefer the other pool only for
+# borderline work. "Projected" is used x 100 / pace, where pace is the share of
+# the window already gone.
+# claude: tight  week 90% or more, session 80% or more, or no reading now and
+#                none logged in the last hour
+#         ahead  week more than 25 points over pace, or projected 110% or more
+#                once 30% of the week has passed
 #         room   otherwise
-# go:     tight  5h window 80% or more, any window limited, week used more than
-#                15 points over pace, or the month projected to run out before it
-#                resets: at the current rate it ends at 110% or more (used x
-#                100 / pace, once at least 10% of the month has passed)
+# go:     tight  5h window 80% or more, or any window limited
+#         ahead  week more than 15 points over pace, or the month projected
+#                110% or more once 10% of it has passed
 #         ok     otherwise, including no Go reading
 
 if [ $# -gt 0 ]; then
@@ -138,10 +143,11 @@ if [ -n "$rolling" ] && [ -n "$weekly" ] && [ -n "$monthly" ]; then
   fi
   # over <percent> <pace>: more than 15 points over a known pace.
   over() { [ -n "$2" ] && [ "$1" -gt $(($2 + 15)) ]; }
-  if [ "$r_pct" -ge 80 ] || [ "$r_lim" = true ] || [ "$w_lim" = true ] || [ "$m_lim" = true ] ||
-    over "$w_pct" "$go_wk_pace" ||
-    { [ -n "$go_mo_pace" ] && [ "$go_mo_pace" -ge 10 ] && [ $((m_pct * 100)) -ge $((go_mo_pace * 110)) ]; }; then
+  if [ "$r_pct" -ge 80 ] || [ "$r_lim" = true ] || [ "$w_lim" = true ] || [ "$m_lim" = true ]; then
     go=tight
+  elif over "$w_pct" "$go_wk_pace" ||
+    { [ -n "$go_mo_pace" ] && [ "$go_mo_pace" -ge 10 ] && [ $((m_pct * 100)) -ge $((go_mo_pace * 110)) ]; }; then
+    go=ahead
   fi
 fi
 
@@ -150,8 +156,12 @@ if [ -n "$sess" ] && [ -n "$week" ]; then
   s_used=${sess%% *}; s_pace=${sess#* }
   cw_used=${week%% *}; cw_pace=${week#* }
   claude_part="claude session ${s_used}% (pace ${s_pace}%) week ${cw_used}% (pace ${cw_pace}%)$cached"
-  if [ "$cw_used" -le $((cw_pace + 25)) ] && [ "$cw_used" -lt 90 ] && [ "$s_used" -lt 80 ]; then
+  if [ "$cw_used" -lt 90 ] && [ "$s_used" -lt 80 ]; then
     claude=room
+    if [ "$cw_used" -gt $((cw_pace + 25)) ] ||
+      { [ "$cw_pace" -ge 30 ] && [ $((cw_used * 100)) -ge $((cw_pace * 110)) ]; }; then
+      claude=ahead
+    fi
   fi
 else
   claude_part="claude unknown"

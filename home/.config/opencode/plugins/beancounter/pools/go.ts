@@ -71,23 +71,27 @@ export const go: Pool = {
       }
     })
 
-    // ai-usage's rules: 5h at 80%+, any window limited, week more than 15
-    // points over pace, or the month projected to end at 110%+ of its limit.
+    // tight: a hard limit now (any window limited, or 5h at 80%+).
+    // ahead: on track to overshoot (week more than 15 points over pace, or the
+    // month on track for 110%+ by reset). Go stays the cheap default when ahead.
     const over = (used: number, pace: number | undefined) => pace !== undefined && used > pace + 15
     const week = windows.find((w) => w.name === "week")!
     const month = windows.find((w) => w.name === "month")!
-    const reasons = [
+    const hard = [
       limits.rolling.limited || limits.weekly.limited || limits.monthly.limited ? "a window is limited" : undefined,
       limits.rolling.percent >= 80 ? `5h at ${limits.rolling.percent}%` : undefined,
+    ].filter((reason): reason is string => reason !== undefined)
+    const soft = [
       over(week.usedPercent, week.pacePercent) ? `week ${week.usedPercent}% vs pace ${week.pacePercent}%` : undefined,
       (month.projectedPercent ?? 0) >= 110 ? `month on track for ${month.projectedPercent}% by reset` : undefined,
     ].filter((reason): reason is string => reason !== undefined)
-    const tight = reasons.length > 0
+    const verdict = hard.length > 0 ? "tight" : soft.length > 0 ? "ahead" : "ok"
+    const reasons = hard.length > 0 ? hard : soft
 
     return {
       pool: "go",
-      verdict: tight ? "tight" : "ok",
-      ...(tight ? { reason: reasons.join("; ") } : {}),
+      verdict,
+      ...(reasons.length > 0 ? { reason: reasons.join("; ") } : {}),
       windows,
       source: "live",
       readAt: new Date(now).toISOString(),
