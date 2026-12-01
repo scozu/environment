@@ -25,8 +25,6 @@ const definition = Plugin.define({
       "hero.readNow": "read just now",
       "pool.claude": "Claude",
       "pool.go": "OpenCode Go",
-      "pool.short.claude": "Claude",
-      "pool.short.go": "Go",
       "pool.none": "No limits to show.",
       "pool.logged": "from the usage log",
       "verdict.room": "Room to spare",
@@ -40,15 +38,10 @@ const definition = Plugin.define({
       "window.short.week": "weekly",
       "window.short.5h": "5-hour",
       "window.short.month": "monthly",
-      "period.session": "session",
-      "period.week": "week",
-      "period.5h": "window",
-      "period.month": "month",
       "limit.used": "{{used}}% used",
       "limit.pace": "pace {{pace}}%",
       "limit.limited": "limited",
-      "limit.tooltip": "{{window}}: {{reset}}",
-      "limit.resets": "Resets in {{age}}",
+      "limit.resetsAt": "Resets in {{age}} · {{date}}",
       "limit.resetting": "Resetting now",
       "limit.unused": "Starts on first use",
       "limit.unknown": "Reset time unknown",
@@ -197,10 +190,17 @@ function Limit(props: { window: Window; now: number; first: boolean }) {
   const reset = () => {
     const at = props.window.resetsAt
     if (!at) return ctx.t(props.window.usedPercent === 0 ? "limit.unused" : "limit.unknown")
-    const left = Date.parse(at) - props.now
-    return left <= 0 ? ctx.t("limit.resetting") : ctx.t("limit.resets", { age: duration(left) })
+    const when = Date.parse(at)
+    const left = when - props.now
+    if (left <= 0) return ctx.t("limit.resetting")
+    // Within a week the weekday is enough; further out, the date.
+    const format = new Intl.DateTimeFormat(ctx.locale.locale(), {
+      ...(left < 6 * 86_400_000 ? { weekday: "short" } : { weekday: "short", month: "short", day: "numeric" }),
+      hour: "numeric",
+      minute: "2-digit",
+    })
+    return ctx.t("limit.resetsAt", { age: duration(left), date: format.format(when) })
   }
-  const label = () => ctx.t("limit.tooltip", { window: name(), reset: reset() })
 
   return (
     <div
@@ -223,14 +223,9 @@ function Limit(props: { window: Window; now: number; first: boolean }) {
             <span style={{ color: color.danger }}>{ctx.t("limit.limited")}</span>
           </Show>
         </div>
-        {/* The negative margin keeps the row at text height around the button. */}
-        <div style={{ display: "flex", margin: "-4px -4px -4px 8px" }}>
-          <ctx.ui.Tooltip value={label()} placement="left">
-            <ctx.ui.IconButton icon={ctx.icons.history} label={label()} variant="ghost-muted" size="small" />
-          </ctx.ui.Tooltip>
-        </div>
       </div>
       <Bar window={props.window} />
+      <p style={{ ...detail, margin: "8px 0 0" }}>{reset()}</p>
     </div>
   )
 }
