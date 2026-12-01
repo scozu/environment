@@ -167,9 +167,21 @@ unclear; update it when workflows change.
   model of its own it would inherit the caller's. Only `orchestrator` may
   launch subagents (`worker`, `builder`, `explore`, `reviewer`), which needs
   `experimental.subagent_depth: 2` (default 1). While it waits on a child, lead
-  receives a one-line `WAITING:` message from it; the report follows. Each
-  subagent has a `steps` cap. Go Haiku cost about 11x DeepSeek per request
-  against Go's limits, so Go carries only DeepSeek.
+  receives a one-line `WAITING:` message from it; the report follows. Go Haiku
+  cost about 11x DeepSeek per request against Go's limits, so Go carries only
+  DeepSeek.
+- **Task sizing**: every step resends the whole conversation, so a run's cost
+  grows roughly with the square of its length (late in a 200-step run, one step
+  reread over 200k tokens). Give `builder` and `worker` one focused piece each
+  (about one component or file group, well under 60 steps) with a brief that
+  names the files, decisions and verification command; send large slices as
+  several `orchestrator` runs. Verification and builds go to `worker`.
+- **Step caps**: `steps` caps one turn, not a session. The count restarts on
+  every new input, including a parent's follow-up and a background command's
+  result, so `ai-report` can show more steps than the cap (it totals all
+  turns). The last allowed step has tools off; DeepSeek has tended to return an
+  empty reply there, so `builder` and `worker` are told to stop and report
+  earlier.
 - **Usage**: `ai-usage` (on PATH from any directory) prints one line: Claude
   session and week use against their pace, OpenCode Go 5h, week and month
   use, and comma-separated advice. Claude: `open`, `normal`, `conserve(week)`

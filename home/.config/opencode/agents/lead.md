@@ -100,7 +100,7 @@ Never launch DeepSeek V4 Pro with `#max`: one such task used most of Go's 5-hour
 
 ### Slice flow
 
-1. Plan precisely: the role, files, steps and verification commands, plus any limit from the advice below.
+1. Plan precisely: the role, files, steps and verification commands, plus any limit from the advice below. List the slice as small pieces, each with its files; give a large slice as several `orchestrator` runs (for example implement A, implement B, then verify), not one.
 2. Hand the whole slice to `orchestrator`. A small one-off task can go straight to `explore`, `worker` or `builder`. An `orchestrator` message starting `WAITING:` is not its report; wait for the next one.
 3. If the slice is large or risky, have `reviewer` review the diff.
 4. Review once (below), then commit.
