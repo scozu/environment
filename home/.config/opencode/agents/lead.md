@@ -64,9 +64,6 @@ permissions:
     resource: "ai-report*"
     effect: allow
   - action: shell
-    resource: "git push *"
-    effect: ask
-  - action: shell
     resource: "git reset --hard*"
     effect: ask
   - action: shell
