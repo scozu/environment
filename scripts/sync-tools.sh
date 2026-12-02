@@ -70,18 +70,18 @@ TOOLS="nvim pnpm bun node gh cloudflared claude ffmpeg rustup cmake poppler uv"
 [ "$os" = Linux ] && TOOLS="nvim pnpm bun node gh cloudflared ffmpeg uv"
 
 pin() { case "$1" in    # pinned version, bare semver
-  nvim) echo 0.12.6 ;;
+  nvim) echo 0.12.7 ;;
   pnpm) echo 12.25.1 ;;
   bun)  echo 1.4.5 ;;
   node) echo 24.23.0 ;;
   gh)   echo 2.106.0 ;;
   cloudflared) echo 2026.11.2 ;;   # sha256 per asset: pinsum()
-  claude) echo 2.1.333 ;;
+  claude) echo 2.1.334 ;;
   ffmpeg) echo 9.1 ;;   # static build; build ids: ffbuild(), sha256: pinsum()
   rustup) echo 1.29.3 ;;  # rustup-init; no toolchain is installed by the pin
   cmake) echo 4.5.1 ;;    # official Kitware binary; build-only dep of poppler
   poppler) echo 26.11.0 ;;  # source build of pdftotext; private static freetype 2.15.0
-  uv) echo 0.13.10 ;;
+  uv) echo 0.13.12 ;;
 esac; }
 
 tag() { case "$1" in    # upstream release tag for the pinned version
@@ -202,9 +202,9 @@ pinsum() { case "$1" in
   cloudflared-linux-arm64)      echo 04a7b7f08bce85d56b26ffe1fdbfbb21a074495a363d16f0783c40e25b5c5281 ;;
   # nvim and pnpm publish no checksums: sha256 of each release asset, from
   # the download, cross-checked against the GitHub release asset digest
-  nvim-macos-arm64.tar.gz)       echo 1dbd148222b051ba6c307c4d17a318ed083df018a4f6a5a0ce46955ffc9ab87b ;;
-  nvim-linux-x86_64.tar.gz)      echo 474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87 ;;
-  nvim-linux-arm64.tar.gz)       echo 8f1f64a0bdb97247034038c3823c6cbad5bdf9ecd5751b85494b71c3ee04c815 ;;
+  nvim-macos-arm64.tar.gz)       echo 465d836c7a5bf950f026c4f2debc4764f5699a26e56f431da098bcbbfeab2c70 ;;
+  nvim-linux-x86_64.tar.gz)      echo bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12 ;;
+  nvim-linux-arm64.tar.gz)       echo 30a7b798b35426f6d3197c6b780f6f3860125c14f8cc12d10df1d43e60aee4eb ;;
   pnpm-darwin-arm64.tar.gz)      echo 4085aac529c6583d0e6805079a4826faec4f1dbf7c6b5bceb178badf7b58d489 ;;
   pnpm-linux-x64.tar.gz)         echo 390495e98adbed7ff00d8c2828d68ee39ad0b5bd95490e1e1be745e5fdbb7723 ;;
   pnpm-linux-arm64.tar.gz)       echo 808a65b1794fd9da3f573e250694fd643c5c756c3c4dd54df36dafb165c710a3 ;;
