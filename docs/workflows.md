@@ -377,6 +377,12 @@ lines in `opencode.jsonc`, and adding a `pools/` module to beancounter.
   interactive shell, because silence sets `OPENCODE_SERVER_PASSWORD` in
   `~/.zshrc.local`, which a plain SSH command does not load:
   `ssh silence 'zsh -ic "cd ~/Developer/environment && scripts/doctor.sh"'`.
+- SSH sessions can't read silence's login keychain ("User interaction is not
+  allowed"), so anything keychain-backed, such as Claude Code's sign-in, looks
+  signed out over SSH. Run those through Rex instead, which opens a terminal in
+  silence's login session: `rex -S silence run --focus=false --keep-open --json
+  --wait -- sh -c '…'`, read it with `rex -S silence capture -b BLOCK --trim`,
+  then `rex -S silence window close WINDOW`.
 - Copy files: `scp`/`rsync` over the alias; tunnels if ever needed:
   `ssh -L 4096:127.0.0.1:4096 ghost`.
 
