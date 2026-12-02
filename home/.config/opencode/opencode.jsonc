@@ -12,6 +12,9 @@
     "title": { "model": "opencode-go/deepseek-v4.1-flash" },
     "summary": { "model": "opencode-go/deepseek-v4.1-flash" },
   },
+  // Listed explicitly: OpenCode skips a plugin folder whose files are separate
+  // symlinks, which is what `stow --no-folding` makes, so it lives outside home/.
+  "plugins": ["{env:HOME}/Developer/environment/opencode-plugins/beancounter"],
   "mcp": {
     "servers": {
       "browse": {

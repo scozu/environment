@@ -1,0 +1,10 @@
+#!/bin/sh
+# Claude plan and OpenCode Go usage in the terminal: runs the beancounter
+# plugin's own code (cli.ts) with bun. See `beancounter --help`.
+PLUGIN="${BEANCOUNTER_PLUGIN:-$HOME/Developer/environment/opencode-plugins/beancounter}"
+# claude finds its subscription login through USER; a shell without it (launchd, env -i) gets the cost summary instead of /usage.
+USER=${USER:-$(id -un 2>/dev/null)}
+export USER
+command -v bun >/dev/null 2>&1 || { echo "beancounter: bun not found (expected ~/.local/bin/bun)" >&2; exit 127; }
+[ -f "$PLUGIN/cli.ts" ] || { echo "beancounter: plugin not found at $PLUGIN (clone the environment repo to ~/Developer/environment)" >&2; exit 1; }
+exec bun "$PLUGIN/cli.ts" "$@"

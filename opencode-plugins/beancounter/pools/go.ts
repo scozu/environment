@@ -1,7 +1,7 @@
-// OpenCode Go limits, ported from home/.local/bin/ai-usage.
+// OpenCode Go limits, the single implementation behind the beancounter tool and command.
 //
 // The limits live behind the server's own HTTP API and no plugin call exposes
-// them, so this shells out to `opencode api get`, exactly like ai-usage. No
+// them, so this shells out to `opencode api get`. No
 // reading is "ok", so an unknown Go reading never blocks model choice.
 import { runCommand } from "../lib"
 import { pacePercent, projectedPercent, type Ctx, type Pool, type PoolReading, type Window } from "./types"
@@ -50,7 +50,7 @@ export const go: Pool = {
       WINDOWS.map((window) => [window.key, readWindow(body.data?.go?.[window.key])]),
     ) as Record<(typeof WINDOWS)[number]["key"], Limits | undefined>
 
-    // ai-usage only answers when all three windows parse.
+    // Only answers when all three windows parse.
     if (!limits.rolling || !limits.weekly || !limits.monthly) {
       return { pool: "go", verdict: "ok", windows: [], source: "none", note: "Go limits incomplete" }
     }

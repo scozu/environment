@@ -106,7 +106,7 @@ unclear; update it when workflows change.
   ```
 - **Shared via Stow**: `.zshenv` (PATH), `.zshrc`, `~/.ssh/config`, Neovim
   baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc`,
-  `AGENTS.md`, `plugins/beancounter` and `skills/fan-out`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
+  `AGENTS.md` and `skills/fan-out`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
   `~/.claude` itself stays a real directory: sessions, projects, plugins,
   caches, and `settings.local.json` (per-machine overrides) never leave the
   machine.
@@ -136,7 +136,7 @@ default context, step and permission settings. New sessions start on
 and `summary` agents use `opencode-go/deepseek-v4.1-flash`, since without a
 model they inherit the session's.
 
-**beancounter** (`~/.config/opencode/plugins/beancounter`) is a plugin with
+**beancounter** (`opencode-plugins/beancounter` in this repo, not stowed: `opencode.jsonc` lists it by path, because OpenCode skips a plugin folder made of per-file symlinks) is a plugin with
 two parts:
 
 - A `beancounter` tool any agent can call. Per pool (Claude, OpenCode Go) it
@@ -147,14 +147,21 @@ two parts:
   `report: true` it adds recent steps and tokens by agent and model. Claude
   readings come from `claude -p "/usage"` and are cached for 5 minutes; Go
   comes from the server's `/api/experimental/usage/limits`. The rules are in
-  `pools/claude.ts` and `pools/go.ts`, mirrored in `ai-usage`'s header.
+  `pools/claude.ts` and `pools/go.ts`.
 - A desktop panel (side panel **+** > Beancounter, or the Command palette),
   styled after the Console: a card of limits per pool with reset times, and
   the most used models (24h/7d). After editing `gui.tsx`, run `bun install`
   (once) and `bun run build` in the plugin directory and commit
   `dist/gui-experimental.cjs`; the app loads that bundle.
 
-`ai-usage` and `ai-report` give the same numbers in the terminal.
+On a new machine, run `bun install` once in `opencode-plugins/beancounter`
+(`node_modules` is gitignored), then reload OpenCode.
+
+`beancounter` in the terminal runs the same plugin code (via bun): no args
+prints one line ending in the verdicts, `--json` the tool's JSON, `report [range]`
+the usage by agent and model. Each run logs a line to
+`~/.local/state/beancounter.log` (machine-local); Claude falls back to it, and
+to the old `ai-usage.log`, when `claude` gives no reading.
 
 **fan-out** (`~/.config/opencode/skills/fan-out/SKILL.md`) is how the big
 model splits work. `AGENTS.md` tells the main agent (`build` or `plan`, not

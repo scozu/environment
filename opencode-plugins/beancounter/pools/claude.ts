@@ -1,8 +1,8 @@
-// Claude Pro plan limits, ported from home/.local/bin/ai-usage.
+// Claude Pro plan limits, the single implementation behind the beancounter tool and command.
 //
 // Readings come from `claude -p "/usage"` (slow, so they are cached for five
 // minutes in plugin storage), then from that cache under an hour old, then from
-// a line ai-usage logged under an hour ago. No reading at all is "tight".
+// a line the beancounter command logged under an hour ago. No reading at all is "tight".
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -27,7 +27,11 @@ interface Reading {
   week: Fields
 }
 
-const logPath = () => process.env.AI_USAGE_LOG || join(homedir(), ".local/state/ai-usage.log")
+/** Logs the `beancounter` command writes, newest reading wins. ai-usage.log is the old name, read during the transition. */
+const logPaths = () => [
+  process.env.BEANCOUNTER_LOG || join(homedir(), ".local/state/beancounter.log"),
+  join(homedir(), ".local/state/ai-usage.log"),
+]
 
 /** Parses "Current session: 12% used, resets Nov 27 at 2:30pm (Europe/London)". */
 function parseWindow(text: string, label: RegExp, windowSeconds: number, now: number): Fields | undefined {
@@ -48,35 +52,37 @@ async function readLive(now: number) {
   const text = await runCommand("claude", ["-p", "/usage"], 12_000)
   const session = parseWindow(text, /Current session:/, SESSION_SECONDS, now)
   const week = parseWindow(text, /Current week \(all models\):/, WEEK_SECONDS, now)
-  // A partial reading is no reading: ai-usage insists on both windows.
+  // A partial reading is no reading: both windows are required.
   if (!session || !week) throw new Error("claude /usage output did not parse")
   return { session, week }
 }
 
-/** Last fresh Claude line ai-usage logged under an hour ago. */
+/** Newest fresh (not itself cached) Claude line the command logged under an hour ago. */
 async function readLog(now: number): Promise<Reading | undefined> {
-  let text: string
-  try {
-    text = await readFile(logPath(), "utf8")
-  } catch {
-    return undefined
+  let best: Reading | undefined
+  for (const path of logPaths()) {
+    let text: string
+    try {
+      text = await readFile(path, "utf8")
+    } catch {
+      continue
+    }
+    for (const line of text.split("\n").reverse()) {
+      // The trailing " |" excludes lines that were themselves cached.
+      const match = /^(\S+) claude session (\d+)% \(pace (\d+)%\) week (\d+)% \(pace (\d+)%\) \|/.exec(line)
+      if (!match) continue
+      const at = Date.parse(match[1])
+      if (!Number.isFinite(at) || at > now || now - at >= FALLBACK_MS) break
+      if (!best || at > best.at)
+        best = {
+          at,
+          session: { used: Number(match[2]), pace: Number(match[3]) },
+          week: { used: Number(match[4]), pace: Number(match[5]) },
+        }
+      break
+    }
   }
-  const line = text
-    .split("\n")
-    .reverse()
-    .find((l) => /^[^ ]+ claude session \d+% \(pace \d+%\) week \d+% \(pace \d+%\)/.test(l))
-  if (!line) return undefined
-  const match =
-    /^(\S+) claude session (\d+)% \(pace (\d+)%\) week (\d+)% \(pace (\d+)%\)/.exec(line) ??
-    undefined
-  if (!match) return undefined
-  const at = Date.parse(match[1])
-  if (!Number.isFinite(at) || at > now || now - at >= FALLBACK_MS) return undefined
-  return {
-    at,
-    session: { used: Number(match[2]), pace: Number(match[3]) },
-    week: { used: Number(match[4]), pace: Number(match[5]) },
-  }
+  return best
 }
 
 function isReading(value: unknown): value is Reading {
@@ -100,7 +106,7 @@ function toReading(reading: Reading, source: PoolReading["source"], now: number)
     resetsAt: fields.resetsAt ? new Date(fields.resetsAt).toISOString() : undefined,
     limited: fields.used >= 100,
   })
-  // Same rules as ai-usage's header. tight: week at 90%+ or session at 80%+.
+  // tight: week at 90%+ or session at 80%+.
   // ahead: week more than 25 points over pace, or on track for 110%+ once 30%
   // of the week has passed (earlier projections swing too much).
   const { week, session } = reading
@@ -135,7 +141,7 @@ export const claude: Pool = {
 
     let live: { session: Fields; week: Fields } | undefined
     for (let attempt = 0; attempt < 2 && !live; attempt++) {
-      // One retry, two seconds apart, like ai-usage.
+      // One retry, two seconds apart.
       if (attempt) await new Promise((done) => setTimeout(done, 2000))
       try {
         live = await readLive(now)

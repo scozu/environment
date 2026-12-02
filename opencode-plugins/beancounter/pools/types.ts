@@ -29,7 +29,7 @@ export interface PoolReading {
   pool: string
   verdict: Verdict
   windows: Window[]
-  /** live = read now, cache = reused under an hour, log = ai-usage.log, none = no reading. */
+  /** live = read now, cache = reused under an hour, log = beancounter.log, none = no reading. */
   source: "live" | "cache" | "log" | "none"
   /** When the reading itself was taken (ISO); absent with source none. */
   readAt?: string
@@ -46,7 +46,7 @@ export interface Pool {
   read(ctx: Ctx): Promise<PoolReading>
 }
 
-/** Percent of the window already elapsed, clamped to 0..100 (same as ai-usage). */
+/** Percent of the window already elapsed, clamped to 0..100. */
 export function pacePercent(nowMs: number, resetMs: number, windowSeconds: number): number {
   const pace = Math.floor(((nowMs - (resetMs - windowSeconds * 1000)) * 100) / (windowSeconds * 1000))
   return Math.min(100, Math.max(0, pace))

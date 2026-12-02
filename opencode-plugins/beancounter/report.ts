@@ -1,6 +1,6 @@
-// Recent usage by agent and model, ported from home/.local/bin/ai-report.
-// Reads sessions and their messages through the plugin context (the server
-// client), not `opencode api`: ctx.session.list and ctx.session.context.
+// Recent usage by agent and model, shared by the plugin and the `beancounter report` command.
+// Reads sessions and their messages through ctx.session.list and
+// ctx.session.context (the CLI gives a stand-in over `opencode api get`).
 import type { Ctx } from "./pools/types"
 
 const UNITS: Record<string, number> = { m: 60_000, h: 3_600_000, d: 86_400_000 }
@@ -28,7 +28,7 @@ function add(row: Row, message: { tokens: Record<string, any>; cost?: number }) 
   row.cost += message.cost ?? 0
 }
 
-/** "provider/model#variant", as ai-report prints it. */
+/** "provider/model#variant". */
 function modelName(model: { providerID?: string; id?: string; variant?: string } | undefined) {
   if (!model?.providerID || !model.id) return "unknown"
   return `${model.providerID}/${model.id}${model.variant && model.variant !== "default" ? `#${model.variant}` : ""}`

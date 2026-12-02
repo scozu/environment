@@ -10,7 +10,7 @@ export function runCommand(command: string, args: string[], timeoutMs: number): 
       {
         timeout: timeoutMs,
         maxBuffer: 1 << 26,
-        // claude finds its subscription login through USER, as ai-usage notes.
+        // claude finds its subscription login through USER.
         env: { ...process.env, USER: process.env.USER || "" },
       },
       (error, stdout) => {
@@ -71,7 +71,7 @@ function zonedEpoch(
   return guess
 }
 
-/** Epoch of a Claude "Nov 27 at 2:30pm (Europe/London)" reset, rolling the year like ai-usage does. */
+/** Epoch of a Claude "Nov 27 at 2:30pm (Europe/London)" reset, rolling the year. */
 export function claudeResetEpoch(
   month: string,
   day: string,

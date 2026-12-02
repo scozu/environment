@@ -1,31 +1,9 @@
 // beancounter: usage limits and headroom per pool, plus recent usage by agent
-// and model. Ports home/.local/bin/ai-usage and ai-report into one server tool,
-// and serves the desktop panel through the same read over RPC.
+// and model, as a server tool, and serves the desktop panel through the same
+// read over RPC. The `beancounter` terminal command (cli.ts) shares the code.
 import { Plugin } from "@opencode/plugin"
-import claude from "./pools/claude"
-import go from "./pools/go"
-import type { Ctx, Pool, PoolReading } from "./pools/types"
-import { buildReport } from "./report"
 import { Beancounter } from "./rpc"
-
-// Add a pool here (for example gpt) and its windows and verdict appear beside
-// the others; the tool output is keyed by pool id.
-const pools: Pool[] = [claude, go]
-
-/** One reading of every pool, plus the recent-usage report unless asked not to. */
-async function readUsage(ctx: Ctx, input: { range?: string; report?: boolean }) {
-  const readings = await Promise.all(pools.map((pool) => pool.read(ctx)))
-  const result: {
-    generatedAt: string
-    pools: Record<string, PoolReading>
-    report?: Awaited<ReturnType<typeof buildReport>>
-  } = {
-    generatedAt: new Date().toISOString(),
-    pools: Object.fromEntries(readings.map((reading) => [reading.pool, reading])),
-  }
-  if (input?.report !== false) result.report = await buildReport(ctx, input?.range)
-  return result
-}
+import { readUsage } from "./usage"
 
 export default Plugin.define({
   id: "beancounter",
