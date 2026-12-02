@@ -136,19 +136,40 @@ default context, step and permission settings. New sessions start on
 and `summary` agents use `opencode-go/deepseek-v4.1-flash`, since without a
 model they inherit the session's.
 
-The `beancounter` plugin (`~/.config/opencode/plugins/beancounter`) adds a
-`beancounter` tool that any agent can call: each pool's windows (used %, pace,
-reset, limited), a verdict per pool (`room`/`ok`, `ahead` when on track to overshoot, `tight` near a hard limit) and recent
-steps and tokens by agent and model. Each pool is a module in `pools/`, so a
-new subscription means adding one. `ai-usage` and `ai-report` give the same
-numbers in the terminal.
+**beancounter** (`~/.config/opencode/plugins/beancounter`) is a plugin with
+two parts:
 
-The `fan-out` skill (`~/.config/opencode/skills/fan-out/SKILL.md`) is how the
-big model splits work: it checks `beancounter`, picks each chunk's model from a
-small roster (cheap Flash, mid Sonnet or DeepSeek V4 Pro, big Opus), briefs the
-chunks and synthesizes the results. OpenCode offers it when work is big enough;
-type `@fan-out` to load it explicitly. Changing subscriptions means editing the
-roster and the `model` lines in `opencode.jsonc`, plus a `pools/` module.
+- A `beancounter` tool any agent can call. Per pool (Claude, OpenCode Go) it
+  returns each window's used %, pace, projection to reset, reset time and
+  limited flag, plus a verdict with a reason: `room`/`ok` (no constraint),
+  `ahead` (on track to overshoot before reset: still used, only borderline
+  work shifts) or `tight` (near a hard limit now: work moves off it). With
+  `report: true` it adds recent steps and tokens by agent and model. Claude
+  readings come from `claude -p "/usage"` and are cached for 5 minutes; Go
+  comes from the server's `/api/experimental/usage/limits`. The rules are in
+  `pools/claude.ts` and `pools/go.ts`, mirrored in `ai-usage`'s header.
+- A desktop panel (side panel **+** > Beancounter, or the Command palette),
+  styled after the Console: a card of limits per pool with reset times, and
+  the most used models (24h/7d). After editing `gui.tsx`, run `bun install`
+  (once) and `bun run build` in the plugin directory and commit
+  `dist/gui-experimental.cjs`; the app loads that bundle.
+
+`ai-usage` and `ai-report` give the same numbers in the terminal.
+
+**fan-out** (`~/.config/opencode/skills/fan-out/SKILL.md`) is how the big
+model splits work. `AGENTS.md` tells the main agent (`build` or `plan`, not
+subagents) to load it for anything bigger than a quick edit or a short answer;
+type `@fan-out` to load it explicitly. It calls `beancounter`, picks each
+chunk's model by difficulty (lookups, mechanical work and ordinary changes on
+Flash; harder chunks on Sonnet; the hardest on Opus), lets the verdicts shift
+only the edges (Go `ahead` sends borderline changes to Sonnet; Go `tight` moves
+cheap work to Claude Haiku; Claude `tight` sends harder chunks to DeepSeek V4
+Pro), briefs the chunks and synthesizes the results. `plan` dispatches only
+`explore`.
+
+Changing subscriptions means editing the roster in the skill and the `model`
+lines in `opencode.jsonc`, and adding a `pools/` module to beancounter.
+
 - **On ghost**: run `opencode` (TUI) or the desktop app — both auto-connect to
   the local service.
 - **On silence (desktop)**: connect OpenCode Desktop to ghost over Tailscale.
