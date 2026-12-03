@@ -76,11 +76,11 @@ pin() { case "$1" in    # pinned version, bare semver
   node) echo 24.23.0 ;;
   gh)   echo 2.106.0 ;;
   cloudflared) echo 2026.11.2 ;;   # sha256 per asset: pinsum()
-  claude) echo 2.1.334 ;;
+  claude) echo 2.1.335 ;;
   ffmpeg) echo 9.1 ;;   # static build; build ids: ffbuild(), sha256: pinsum()
   rustup) echo 1.29.3 ;;  # rustup-init; no toolchain is installed by the pin
   cmake) echo 4.5.1 ;;    # official Kitware binary; build-only dep of poppler
-  poppler) echo 26.11.0 ;;  # source build of pdftotext; private static freetype 2.15.0
+  poppler) echo 26.12.0 ;;  # source build of pdftotext; private static freetype 2.15.0
   uv) echo 0.13.12 ;;
 esac; }
 
@@ -196,6 +196,7 @@ esac; }
 # asset digests (API field assets[].digest), cross-checked by downloading;
 # the linux ones also match the release notes. Bump them with the pin.
 pinsum() { case "$1" in
+  poppler-26.12.0.tar.xz) echo 1c15f3b4ce790e30bc3c4d32d98efb068a4d48701820ea377d257ced083be024 ;;
   cloudflared-darwin-arm64.tgz) echo f6d58eeec91ad1ec5fd1f7e4a587303772929b2625be5d24068033851c36ff55 ;;
   cloudflared-darwin-amd64.tgz) echo 6153d9ec629174882a3adbff2f7dc5a24b4f3bdd7ccc38eaa84fba26eb890311 ;;
   cloudflared-linux-amd64)      echo 56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf ;;
@@ -217,7 +218,6 @@ pinsum() { case "$1" in
   linux/arm64/ffprobe.zip)       echo a1561aa2136bce9f51dac9b13be4480466a3031f82907d551619dcdc3b867ccc ;;
   # poppler: sha256 of the official tarball (upstream publishes a GPG .sig,
   # not a sha256 file); the key carries the version, so a bump replaces it
-  poppler-26.11.0.tar.xz)        echo 41c32680160addf5a8dd7a830e4869c01e9f6bee1abb91e44fabd1ba9d7828fb ;;
   # freetype 2.15.0: private static build dep of poppler, official savannah tarball
   freetype-2.15.0.tar.gz)        echo 9186627467a616d9a9e3e574748ac0c45fa77398e6364edef3041a8ba8d92f64 ;;
 esac; }
