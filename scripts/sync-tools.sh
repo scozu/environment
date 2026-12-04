@@ -71,12 +71,12 @@ TOOLS="nvim pnpm bun node gh cloudflared claude ffmpeg rustup cmake poppler uv"
 
 pin() { case "$1" in    # pinned version, bare semver
   nvim) echo 0.12.7 ;;
-  pnpm) echo 12.25.1 ;;
+  pnpm) echo 12.26.0 ;;
   bun)  echo 1.4.5 ;;
   node) echo 24.23.0 ;;
-  gh)   echo 2.106.0 ;;
-  cloudflared) echo 2026.11.2 ;;   # sha256 per asset: pinsum()
-  claude) echo 2.1.335 ;;
+  gh)   echo 2.106.1 ;;
+  cloudflared) echo 2026.12.0 ;;   # sha256 per asset: pinsum()
+  claude) echo 2.1.336 ;;
   ffmpeg) echo 9.1 ;;   # static build; build ids: ffbuild(), sha256: pinsum()
   rustup) echo 1.29.3 ;;  # rustup-init; no toolchain is installed by the pin
   cmake) echo 4.5.1 ;;    # official Kitware binary; build-only dep of poppler
@@ -197,18 +197,18 @@ esac; }
 # the linux ones also match the release notes. Bump them with the pin.
 pinsum() { case "$1" in
   poppler-26.12.0.tar.xz) echo 1c15f3b4ce790e30bc3c4d32d98efb068a4d48701820ea377d257ced083be024 ;;
-  cloudflared-darwin-arm64.tgz) echo f6d58eeec91ad1ec5fd1f7e4a587303772929b2625be5d24068033851c36ff55 ;;
-  cloudflared-darwin-amd64.tgz) echo 6153d9ec629174882a3adbff2f7dc5a24b4f3bdd7ccc38eaa84fba26eb890311 ;;
-  cloudflared-linux-amd64)      echo 56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf ;;
-  cloudflared-linux-arm64)      echo 04a7b7f08bce85d56b26ffe1fdbfbb21a074495a363d16f0783c40e25b5c5281 ;;
+  cloudflared-darwin-arm64.tgz) echo 898c3fbb9660b56c1badc03e9cb978e9c503c206dc9ce611126da681de726d60 ;;
+  cloudflared-darwin-amd64.tgz) echo 09d1bf18ac1659e14d008e4111be2e312b0227173ace39f96219c8e1fa3bf5a7 ;;
+  cloudflared-linux-amd64)      echo 55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef ;;
+  cloudflared-linux-arm64)      echo 113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373 ;;
   # nvim and pnpm publish no checksums: sha256 of each release asset, from
   # the download, cross-checked against the GitHub release asset digest
   nvim-macos-arm64.tar.gz)       echo 465d836c7a5bf950f026c4f2debc4764f5699a26e56f431da098bcbbfeab2c70 ;;
   nvim-linux-x86_64.tar.gz)      echo bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12 ;;
   nvim-linux-arm64.tar.gz)       echo 30a7b798b35426f6d3197c6b780f6f3860125c14f8cc12d10df1d43e60aee4eb ;;
-  pnpm-darwin-arm64.tar.gz)      echo 4085aac529c6583d0e6805079a4826faec4f1dbf7c6b5bceb178badf7b58d489 ;;
-  pnpm-linux-x64.tar.gz)         echo 390495e98adbed7ff00d8c2828d68ee39ad0b5bd95490e1e1be745e5fdbb7723 ;;
-  pnpm-linux-arm64.tar.gz)       echo 808a65b1794fd9da3f573e250694fd643c5c756c3c4dd54df36dafb165c710a3 ;;
+  pnpm-darwin-arm64.tar.gz)      echo 3b71a8a0cf3f1bdb8d65c2d06bf54575201ee4a62b7ec568e874af5c31022760 ;;
+  pnpm-linux-x64.tar.gz)         echo 1b27412c9d86763b5722a6e563c34f894e9ddcfa8f613d8778a476633b4e4402 ;;
+  pnpm-linux-arm64.tar.gz)       echo 321767eb7939c3d09577fed77d1c0c1b0802b690000f301382ea0b9297e01c2e ;;
   # ffmpeg: the build server's <zip>.sha256 files, cross-checked by downloading
   macos/arm64/ffmpeg.zip)        echo 1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1 ;;
   macos/arm64/ffprobe.zip)       echo 6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd ;;
