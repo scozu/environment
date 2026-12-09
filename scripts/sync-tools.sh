@@ -71,12 +71,12 @@ TOOLS="nvim pnpm bun node gh cloudflared claude ffmpeg rustup cmake poppler uv"
 
 pin() { case "$1" in    # pinned version, bare semver
   nvim) echo 0.12.7 ;;
-  pnpm) echo 12.26.0 ;;
+  pnpm) echo 12.28.0 ;;
   bun)  echo 1.4.5 ;;
-  node) echo 24.23.0 ;;
+  node) echo 24.24.0 ;;
   gh)   echo 2.106.1 ;;
   cloudflared) echo 2026.12.0 ;;   # sha256 per asset: pinsum()
-  claude) echo 2.1.339 ;;
+  claude) echo 2.1.340 ;;
   ffmpeg) echo 9.1 ;;   # static build; build ids: ffbuild(), sha256: pinsum()
   rustup) echo 1.29.3 ;;  # rustup-init; no toolchain is installed by the pin
   cmake) echo 4.5.1 ;;    # official Kitware binary; build-only dep of poppler
@@ -206,9 +206,9 @@ pinsum() { case "$1" in
   nvim-macos-arm64.tar.gz)       echo 465d836c7a5bf950f026c4f2debc4764f5699a26e56f431da098bcbbfeab2c70 ;;
   nvim-linux-x86_64.tar.gz)      echo bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12 ;;
   nvim-linux-arm64.tar.gz)       echo 30a7b798b35426f6d3197c6b780f6f3860125c14f8cc12d10df1d43e60aee4eb ;;
-  pnpm-darwin-arm64.tar.gz)      echo 3b71a8a0cf3f1bdb8d65c2d06bf54575201ee4a62b7ec568e874af5c31022760 ;;
-  pnpm-linux-x64.tar.gz)         echo 1b27412c9d86763b5722a6e563c34f894e9ddcfa8f613d8778a476633b4e4402 ;;
-  pnpm-linux-arm64.tar.gz)       echo 321767eb7939c3d09577fed77d1c0c1b0802b690000f301382ea0b9297e01c2e ;;
+  pnpm-darwin-arm64.tar.gz)      echo 225ea13d30ad851f9a73ef71afb5b99e23516d6ec53ba53f1766d370ef0f3e1c ;;
+  pnpm-linux-x64.tar.gz)         echo 1ff4db79e0b3d029189e7c1ae8e23e7de1ea0136f180e7e87fcbb283af1e0ee4 ;;
+  pnpm-linux-arm64.tar.gz)       echo ba1f5acb84b931e38fc5271251f8e0664081e2fa2ca4de36dd64063e155d4491 ;;
   # ffmpeg: the build server's <zip>.sha256 files, cross-checked by downloading
   macos/arm64/ffmpeg.zip)        echo 1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1 ;;
   macos/arm64/ffprobe.zip)       echo 6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd ;;
