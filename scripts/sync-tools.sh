@@ -70,13 +70,13 @@ TOOLS="nvim pnpm bun node gh cloudflared claude ffmpeg rustup cmake poppler uv"
 [ "$os" = Linux ] && TOOLS="nvim pnpm bun node gh cloudflared ffmpeg uv"
 
 pin() { case "$1" in    # pinned version, bare semver
-  nvim) echo 0.12.7 ;;
+  nvim) echo 0.13.0 ;;
   pnpm) echo 12.28.0 ;;
   bun)  echo 1.4.5 ;;
   node) echo 24.24.0 ;;
   gh)   echo 2.106.1 ;;
   cloudflared) echo 2026.12.0 ;;   # sha256 per asset: pinsum()
-  claude) echo 2.1.340 ;;
+  claude) echo 2.1.341 ;;
   ffmpeg) echo 9.1 ;;   # static build; build ids: ffbuild(), sha256: pinsum()
   rustup) echo 1.29.3 ;;  # rustup-init; no toolchain is installed by the pin
   cmake) echo 4.5.1 ;;    # official Kitware binary; build-only dep of poppler
@@ -203,9 +203,9 @@ pinsum() { case "$1" in
   cloudflared-linux-arm64)      echo 113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373 ;;
   # nvim and pnpm publish no checksums: sha256 of each release asset, from
   # the download, cross-checked against the GitHub release asset digest
-  nvim-macos-arm64.tar.gz)       echo 465d836c7a5bf950f026c4f2debc4764f5699a26e56f431da098bcbbfeab2c70 ;;
-  nvim-linux-x86_64.tar.gz)      echo bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12 ;;
-  nvim-linux-arm64.tar.gz)       echo 30a7b798b35426f6d3197c6b780f6f3860125c14f8cc12d10df1d43e60aee4eb ;;
+  nvim-macos-arm64.tar.gz)       echo e7370c530d093f0e3091fb49a0251f541bfa2dcadc09f39acc78521e0f011c47 ;;
+  nvim-linux-x86_64.tar.gz)      echo c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0 ;;
+  nvim-linux-arm64.tar.gz)       echo 2b7008f7f7dbf794b5d9e9a21422d629b4e46df98954b67eca1e0700c21f98b8 ;;
   pnpm-darwin-arm64.tar.gz)      echo 225ea13d30ad851f9a73ef71afb5b99e23516d6ec53ba53f1766d370ef0f3e1c ;;
   pnpm-linux-x64.tar.gz)         echo 1ff4db79e0b3d029189e7c1ae8e23e7de1ea0136f180e7e87fcbb283af1e0ee4 ;;
   pnpm-linux-arm64.tar.gz)       echo ba1f5acb84b931e38fc5271251f8e0664081e2fa2ca4de36dd64063e155d4491 ;;
