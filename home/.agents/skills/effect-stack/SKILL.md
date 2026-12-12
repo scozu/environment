@@ -7,7 +7,9 @@ description: Effect v4 stack for this machine. Load before writing or reviewing 
 
 This is how TypeScript is written here. It is the stack from the "cheap model" notes: Effect everywhere it belongs, Traits, Alchemy, tear, Ultracite on oxlint with Effect lint on pre-commit, local Effect and Alchemy checkouts, Kit Langton's `effect` skill, tsrs for typechecks, and Effect UI DevTools when a live app is up.
 
-A project's own `AGENTS.md`, brief, or existing framework wins over this skill. Do not rewrite Rust, a generated SDK, Photoshop scripts, or an existing Astro, React, Vite, or wrangler app into Effect unless asked.
+A project's own `AGENTS.md`, brief, or existing framework wins over this skill. Do not rewrite an existing Rust client, a generated SDK, Photoshop scripts, or an existing Astro, React, Vite, or wrangler app into Effect unless asked.
+
+Sable, and BoneFolder's web presence, core API, and archival storage, are Effect + Alchemy. In that TypeScript tree run `stack init --infra`. BoneFolder's current Rust desktop client stays as it is.
 
 ## Before guessing an API
 
@@ -21,9 +23,9 @@ Read the reference, then the package installed in the project. The installed pac
 | `traits` | `SETUP.md` before configuring Traits |
 | `effect-tsgo` | Supported `tsrs`, TypeScript, and oxlint versions, and the `effecttsgo` rules |
 
-If a reference path is missing, the clone is still running. Do not invent the API. Fetch the specific file from GitHub, or say the checkout is not ready.
+In a project `stack init` created, read `.reference/` and `.guides/` first. The checkouts under `~/.local/share/opencode/repos/` are the fallback. Leave both alone.
 
-Checkouts live under `~/.local/share/opencode/repos/`. Leave them alone.
+If a reference path is missing, the clone is still running. Do not invent the API. Fetch the specific file from GitHub, or say the checkout is not ready.
 
 ## Which skill to load
 
@@ -35,7 +37,7 @@ Checkouts live under `~/.local/share/opencode/repos/`. Leave them alone.
 
 Follow the `effect` skill. On top of that, in an Effect project:
 
-- Copy only the traits you are actually applying from the `effect-traits` reference into `.agents/traits/`. Keep the filenames. Record the source commit outside that directory. Do not symlink the reference, and do not edit it.
+- Copy only the traits you are actually applying. `stack init` starts from the core Effect set, not the Effect UI traits, and records the commit in `.agents/traits.rev`. Add another with `stack init --trait <name>`. Keep the filenames. Do not symlink the reference, and do not edit it.
 - Prefer a trait or an oxlint rule over a new paragraph in `AGENTS.md`. A failure that keeps happening becomes a trait or a lint, not more instructions.
 - Tagged errors, `Match` or `Predicate.isTagged`, not hand-rolled `_tag` checks. `Schema.TaggedError`, not a hand-built error class, when it fits.
 - No `as any`, no `@ts-ignore`, no unchecked cast to silence the checker. A type assertion needs a `SAFETY:` comment if anti-slop is on.
@@ -50,8 +52,8 @@ On a TypeScript project that has joined this stack:
 - Ultracite on Oxlint, with the `anti-slop` plugin. Effect projects also run `@effect/tsgo` rules (`effecttsgo/*`) at error, via `effect-tsgo oxlint` or `effect-tsgo --tsrs-lint oxlint`. Read the `effect-tsgo` README and pin oxlint, oxlint-tsgolint, and tsrs to versions that release supports. If the pins do not match, do not fork the tools and do not weaken the rules. Say so.
 - Prefer `effect-tsgo tsrs` and `effect-tsgo oxlint` over `effect-tsgo patch` when the package manager uses a shared store (pnpm). `patch` rewrites `node_modules`.
 - Typecheck with tsrs (`effect-tsgo tsrs --noEmit`), not TypeScript 5 `tsc`.
-- Pre-commit runs `ultracite fix` on the staged files, then the Effect lint if it is not already part of that command. Do not turn a rule from error to warn to get a commit through. A wrong rule is a per-line suppression with a reason, or a one-line override that says why it is wrong for this platform.
-- Do not mass-format a repo unless asked. The hook fixes what you stage.
+- Pre-commit is lefthook: `effect-tsgo oxlint --type-aware` (Ultracite's oxlint preset, anti-slop, and `effecttsgo/*` at error), `oxfmt --check`, then `effect-tsgo tsrs --noEmit`. `ultracite check` starts stock oxlint, which does not load the Effect plugin. Do not turn a rule from error to warn to get a commit through. A wrong rule is a per-line suppression with a reason, or a one-line override that says why it is wrong for this platform.
+- Do not mass-format a repo unless asked. The hook checks the tree. It does not rewrite files.
 
 ## Tests
 
@@ -69,13 +71,10 @@ On a TypeScript project that has joined this stack:
 
 Only when asked, or when adding new application TypeScript to a project that has no stack of its own. Read the lockfile and `AGENTS.md` first. Use that package manager. Do not add a second lockfile.
 
-```sh
-# pm is npm, pnpm, or bun. frameworks only if the project has them.
-pnpm dlx ultracite init --yes --linter oxlint --type-aware \
-  --js-plugins anti-slop --integrations husky --agents opencode \
-  --pm pnpm
-```
+`stack init` writes the Ultracite oxlint config (core, anti-slop, `@effect/tsgo` strict rules at error), copies the shared tsconfig base, installs lefthook, writes a short `AGENTS.md`, copies the core Effect traits into `.agents/traits/`, and runs `git subtree add --squash` of Effect into `.reference/effect`. `stack init --infra` also vendors Alchemy. Sable, and BoneFolder's web presence, core API, and archival storage, use `--infra`.
 
-Then add `@effect/tsgo` and `tsrs` at versions the `effect-tsgo` README lists, and wire `effect-tsgo tsrs --noEmit` as the typecheck script. Copy traits only if the project uses Effect. Do not run `ultracite fix` on the whole tree unless asked.
+`stack guides` writes `.guides/<module>.md` from that checkout. Read a guide before the source. `stack check` prints `pass` or `fail`. `stack drift` compares the pins in `docs/tools.md` with npm.
+
+Do not run `ultracite fix` on the whole tree unless asked.
 
 Vendored skill pins (refresh with `scripts/sync-agent-skills.sh`, then review the diff): `effect` at kitlangton/skills `71195e36024ebd2e66c5beac946e81eafd5abc43`, `tear` at anomalyco/tear `695788dcfbdb1fefc7060e66b47790cad859880f`, `ultracite` at haydenbleasel/ultracite `8507103e6ca9dbbb2d23d81aa8a6bea328eb8c87`.

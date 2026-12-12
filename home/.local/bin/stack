@@ -1,0 +1,3 @@
+#!/bin/sh
+# stack — Effect project setup (home/.local/share/stack/cli.ts).
+exec bun "$HOME/.local/share/stack/cli.ts" "$@"

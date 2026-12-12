@@ -105,12 +105,17 @@ unclear; update it when workflows change.
   cd ~/Developer/environment && stow --no-folding -t "$HOME" home
   ```
 - **Shared via Stow**: `.zshenv` (PATH), `.zshrc`, `~/.ssh/config`, Neovim
-  baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc`,
-  `AGENTS.md` and `skills/` (`fan-out`, `effect-stack`, `effect`, `tear`,
-  `ultracite`), Claude Code `~/.claude/settings.json`,
-  `~/.claude/rules/pstack-models.md`, and skill links under
-  `~/.claude/skills/` (they point at the OpenCode copies), and Cursor rules
-  (`~/.cursor/rules/*.mdc`).
+  baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc`, and one
+  agent tree: `~/.agents/AGENTS.md` plus `~/.agents/skills/` (`fan-out`,
+  `effect-stack`, `effect`, `tear`, `ultracite`). OpenCode, Claude Code, and
+  Cursor link those files (`~/.config/opencode/`, `~/.claude/CLAUDE.md` and
+  `skills/`, `~/.cursor/rules/agents.mdc` and `skills/`). Also Claude Code
+  `~/.claude/settings.json`, `~/.claude/rules/pstack-models.md`, and Cursor
+  rules (`~/.cursor/rules/*.mdc`). Grok Bot on the box reads the Claude Code
+  copies. Cursor cloud agents do not receive `~/.cursor/skills` from the Mac;
+  the files live in this repo when the agent has the environment checkout.
+  If stow conflicts on `skills` because that path is already a directory,
+  remove the directory (the entries are symlinks) and stow again.
   `~/.claude` itself stays a real directory: sessions, projects, plugins,
   caches, and `settings.local.json` (per-machine overrides) never leave the
   machine.

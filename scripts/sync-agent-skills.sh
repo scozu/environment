@@ -5,7 +5,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-DEST="$REPO/home/.config/opencode/skills"
+DEST="$REPO/home/.agents/skills"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -27,4 +27,4 @@ cp -R "$WORK/effect-src/skills/effect" "$DEST/effect"
 cp -R "$WORK/tear-src/skills/tear" "$DEST/tear"
 cp -R "$WORK/ultracite-src/skills/ultracite" "$DEST/ultracite"
 
-echo "copied into home/.config/opencode/skills. Update the pins in skills/effect-stack/SKILL.md to the commits above, then review the diff."
+echo "copied into home/.agents/skills. Update the pins in home/.agents/skills/effect-stack/SKILL.md to the commits above, then review the diff."
