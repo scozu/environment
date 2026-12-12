@@ -76,7 +76,7 @@ pin() { case "$1" in    # pinned version, bare semver
   node) echo 24.24.0 ;;
   gh)   echo 2.107.0 ;;
   cloudflared) echo 2026.12.0 ;;   # sha256 per asset: pinsum()
-  claude) echo 2.1.345 ;;
+  claude) echo 2.1.346 ;;
   ffmpeg) echo 9.1 ;;   # static build; build ids: ffbuild(), sha256: pinsum()
   rustup) echo 1.29.3 ;;  # rustup-init; no toolchain is installed by the pin
   cmake) echo 4.5.1 ;;    # official Kitware binary; build-only dep of poppler
