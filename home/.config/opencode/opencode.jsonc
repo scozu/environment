@@ -15,6 +15,37 @@
   // Listed explicitly: OpenCode skips a plugin folder whose files are separate
   // symlinks, which is what `stow --no-folding` makes, so it lives outside home/.
   "plugins": ["{env:HOME}/Developer/environment/opencode-plugins/beancounter"],
+  // Effect + Alchemy + traits source. OpenCode clones these under
+  // ~/.local/share/opencode/repos and refreshes them. Do not edit the checkouts.
+  "references": {
+    "effect": {
+      "repository": "Effect-TS/effect",
+      "description": "Effect v4 source and AGENTS.md. Read before guessing an Effect API. Do not edit; a refresh resets this checkout.",
+    },
+    "alchemy": {
+      "repository": "alchemy-run/alchemy",
+      "description": "Alchemy (Infrastructure as Effects) source and AGENTS.md. Read before guessing a resource or provider API. Do not edit; a refresh resets this checkout.",
+    },
+    "effect-traits": {
+      "repository": "devinjameson/effect-traits",
+      "description": "Effect and Effect UI traits to copy into an Effect project's .agents/traits. Read a trait before applying it. Do not edit this checkout.",
+    },
+    "traits": {
+      "repository": "crosshatch/traits",
+      "description": "Traits product. Read SETUP.md before configuring it. Ask which provider and model to use. Do not edit.",
+    },
+    "effect-tsgo": {
+      "repository": "Effect-TS/tsgo",
+      "description": "Effect language service. Read the README for supported tsrs, TypeScript, and oxlint versions before pinning or bumping them. Do not edit.",
+    },
+  },
+  "permissions": [
+    {
+      "action": "edit",
+      "resource": "~/.local/share/opencode/repos/*",
+      "effect": "deny",
+    },
+  ],
   "mcp": {
     "servers": {
       "browse": {
@@ -25,6 +56,17 @@
         "environment": { "OPENCODE_BROWSER_RUNTIME": "auto-update" },
       },
       "notion": { "type": "remote", "url": "https://mcp.notion.com/mcp" },
+      // Live Effect UI inspector. Off until a project's vite dev is serving
+      // 127.0.0.1:4774 — a closed port would stall session startup. A project
+      // turns it on by redeclaring this server without disabled. oauth stays
+      // false: the server has no auth and rejects Origin.
+      "effect-ui": {
+        "type": "remote",
+        "url": "http://127.0.0.1:4774/mcp",
+        "oauth": false,
+        "disabled": true,
+        "timeout": { "startup": 3000 },
+      },
     },
   },
 }

@@ -106,7 +106,11 @@ unclear; update it when workflows change.
   ```
 - **Shared via Stow**: `.zshenv` (PATH), `.zshrc`, `~/.ssh/config`, Neovim
   baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc`,
-  `AGENTS.md` and `skills/fan-out`, Claude Code `~/.claude/settings.json` and `~/.claude/rules/pstack-models.md`, and Cursor rules (`~/.cursor/rules/*.mdc`).
+  `AGENTS.md` and `skills/` (`fan-out`, `effect-stack`, `effect`, `tear`,
+  `ultracite`), Claude Code `~/.claude/settings.json`,
+  `~/.claude/rules/pstack-models.md`, and skill links under
+  `~/.claude/skills/` (they point at the OpenCode copies), and Cursor rules
+  (`~/.cursor/rules/*.mdc`).
   `~/.claude` itself stays a real directory: sessions, projects, plugins,
   caches, and `settings.local.json` (per-machine overrides) never leave the
   machine.
@@ -176,6 +180,28 @@ Pro), briefs the chunks and synthesizes the results. `plan` dispatches only
 
 Changing subscriptions means editing the roster in the skill and the `model`
 lines in `opencode.jsonc`, and adding a `pools/` module to beancounter.
+
+**effect-stack** (`skills/effect-stack`) is how TypeScript is written. `AGENTS.md`
+tells every agent to load it before TypeScript, Effect, Alchemy, lint, or tests.
+A project's own AGENTS.md, brief, or existing framework wins: do not rewrite
+Rust, or an existing Astro, React, or wrangler app, into Effect unless asked.
+The short form is in `AGENTS.md` so a model that skips the skill still has it.
+
+The other skills are pinned copies, shared with Claude Code by symlinks in
+`~/.claude/skills`: `effect` (Kit Langton, Effect v4), `tear` (property and
+model tests), `ultracite` (oxlint setup and the lint loop). Refresh them with
+`scripts/sync-agent-skills.sh`, update the pins in the effect-stack skill, and
+review the diff before committing. Do not let that script commit.
+
+OpenCode also keeps read-only checkouts of Effect, Alchemy, effect-traits,
+Traits, and effect-tsgo (`references` in `opencode.jsonc`, under
+`~/.local/share/opencode/repos`). It clones a missing one in the background and
+refreshes a checkout that is at least a day old. Agents read those instead of
+guessing an API. Edits there are denied, and a refresh would reset them anyway.
+The Effect UI DevTools MCP (`effect-ui`, `http://127.0.0.1:4774/mcp`) is
+configured and disabled: nothing is listening until an Effect UI `vite dev` is
+up, and a closed port would stall session startup. A project turns it on by
+redeclaring that server without `disabled`.
 
 - **On ghost**: run `opencode` (TUI) or the desktop app — both auto-connect to
   the local service.
