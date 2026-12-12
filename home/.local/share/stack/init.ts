@@ -11,6 +11,11 @@ import { defaultTraits, traitFile } from "./traits.ts"
 const managed = "stack-managed"
 const buildDeps = ["@effect/tsgo", "lefthook", "oxfmt", "oxlint", "oxlint-tsgolint", "tsrs"]
 
+// pnpm install --prod still runs prepare, and lefthook is a devDependency.
+// Skip the hook then, and when the binary is not on PATH.
+export const prepareScript =
+  "sh -c 'if [ \"$npm_config_production\" = true ]; then exit 0; fi; if ! command -v lefthook >/dev/null 2>&1; then exit 0; fi; lefthook install'"
+
 export function init(cwd: string, infra: boolean, extraTraits: readonly string[]): void {
   if (!existsSync(join(cwd, ".git"))) {
     throw new StackError("not a git repository")
@@ -121,8 +126,8 @@ function writePackageJson(cwd: string, pm: Pm, infra: boolean, pins: ReturnType<
   if (scripts.check === undefined) {
     scripts.check = "effect-tsgo oxlint --type-aware && oxfmt --check && effect-tsgo tsrs --noEmit"
   }
-  if (scripts.prepare === undefined) {
-    scripts.prepare = "lefthook install"
+  if (scripts.prepare === undefined || scripts.prepare === "lefthook install") {
+    scripts.prepare = prepareScript
   }
   pkg.scripts = scripts
 

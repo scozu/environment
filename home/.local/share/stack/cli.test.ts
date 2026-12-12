@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test"
 
 import { driftLines } from "./drift.ts"
 import { guideForSource, writeGuides } from "./guides.ts"
+import { prepareScript } from "./init.ts"
 import { parsePins } from "./pins.ts"
 import { defaultTraits } from "./traits.ts"
 
@@ -164,6 +165,22 @@ describe("guides", () => {
   })
 })
 
+describe("prepare", () => {
+  test("skips when lefthook is absent and when the install is production", () => {
+    const bin = mkdtempSync(join(tmpdir(), "lefthook-"))
+    writeFileSync(join(bin, "lefthook"), "#!/bin/sh\nexit 1\n")
+    chmodSync(join(bin, "lefthook"), 0o755)
+    const runPrepare = (env: Record<string, string>) =>
+      spawnSync("sh", ["-c", prepareScript], {
+        encoding: "utf8",
+        env: { PATH: `/usr/bin:/bin`, ...env },
+      })
+    expect(runPrepare({}).status).toBe(0)
+    expect(runPrepare({ npm_config_production: "true", PATH: `${bin}:/usr/bin:/bin` }).status).toBe(0)
+    expect(runPrepare({ PATH: `${bin}:/usr/bin:/bin` }).status).toBe(1)
+  })
+})
+
 describe("init", () => {
   test("is idempotent and keeps an existing AGENTS.md", () => {
     const traits = traitRepo()
@@ -188,6 +205,7 @@ describe("init", () => {
     expect(readFileSync(join(cwd, "oxlint.config.ts"), "utf8")).toContain("anti-slop")
     expect(readFileSync(join(cwd, "oxlint.config.ts"), "utf8")).toContain("@effect/tsgo/oxlint-presets")
     expect(readFileSync(join(cwd, "package.json"), "utf8")).toContain('"alchemy"')
+    expect(JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).scripts.prepare).toBe(prepareScript)
     const commits = run(["git", "rev-list", "--count", "HEAD"], cwd).stdout.trim()
 
     const second = stack(["init", "--infra"], cwd, env)
@@ -202,7 +220,13 @@ describe("init", () => {
     expect(existsSync(join(cwd, ".guides/alchemy-Secret.md"))).toBe(true)
     const again = writeGuides(cwd)
     expect(readFileSync(join(cwd, ".guides/Clock.md"), "utf8")).toBe(clock)
-    expect(again).toContain("Clock.md")
+    expect(again.written).toContain("Clock.md")
+
+    writeFileSync(join(cwd, ".guides/Clock.md"), "hand written\n")
+    const kept = writeGuides(cwd)
+    expect(readFileSync(join(cwd, ".guides/Clock.md"), "utf8")).toBe("hand written\n")
+    expect(kept.kept).toContain("Clock.md")
+    expect(kept.written).not.toContain("Clock.md")
   })
 
   test("without --infra skips Alchemy", () => {

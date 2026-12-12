@@ -83,15 +83,20 @@ export function parseModule(source: string): ParsedModule {
   return { intro, exports }
 }
 
-export function writeGuides(cwd: string): string[] {
+export interface GuideWrite {
+  written: string[]
+  kept: string[]
+}
+
+export function writeGuides(cwd: string): GuideWrite {
   const reference = join(cwd, ".reference")
   if (!existsSync(reference)) {
     throw new StackError("no .reference directory; run stack init first")
   }
   const guidesDir = join(cwd, ".guides")
   mkdirSync(guidesDir, { recursive: true })
-  const written = new Set<string>(["README.md"])
-  const listed: string[] = []
+  const written = new Set<string>()
+  const kept: string[] = []
 
   for (const name of readdirSync(reference).sort()) {
     if (name.startsWith(".")) {
@@ -104,40 +109,56 @@ export function writeGuides(cwd: string): string[] {
     for (const file of moduleFiles(name, root)) {
       const stem = basename(file).replace(/\.tsx?$/, "")
       const outName = name === "effect" ? `${stem}.md` : `${name}-${stem}.md`
+      const outPath = join(guidesDir, outName)
+      if (!ownedByStack(outPath)) {
+        kept.push(outName)
+        continue
+      }
       const rel = relative(root, file)
-      const body = guideForSource(rel, readFileSync(file, "utf8"))
-      writeFileSync(join(guidesDir, outName), body)
+      writeFileSync(outPath, guideForSource(rel, readFileSync(file, "utf8")))
       written.add(outName)
-      listed.push(outName)
     }
   }
 
-  if (listed.length === 0) {
+  if (written.size === 0 && kept.length === 0) {
     throw new StackError("no modules under .reference")
   }
 
-  const index = [
-    marker,
-    "",
-    "# Guides",
-    "",
-    ...listed.sort().map((name) => `- [${name.replace(/\.md$/, "")}](./${name})`),
-    "",
-  ]
-  writeFileSync(join(guidesDir, "README.md"), index.join("\n"))
+  const readme = join(guidesDir, "README.md")
+  const listed = [...written, ...kept].sort()
+  if (ownedByStack(readme)) {
+    const index = [
+      marker,
+      "",
+      "# Guides",
+      "",
+      ...listed.map((name) => `- [${name.replace(/\.md$/, "")}](./${name})`),
+      "",
+    ]
+    writeFileSync(readme, index.join("\n"))
+    written.add("README.md")
+  } else {
+    kept.push("README.md")
+  }
 
   for (const name of readdirSync(guidesDir)) {
-    if (!name.endsWith(".md") || written.has(name)) {
+    if (!name.endsWith(".md") || written.has(name) || kept.includes(name)) {
       continue
     }
     const path = join(guidesDir, name)
-    const body = readFileSync(path, "utf8")
-    if (body.startsWith(marker)) {
+    if (readFileSync(path, "utf8").startsWith(marker)) {
       unlinkSync(path)
     }
   }
 
-  return listed.sort()
+  return { written: [...written].sort(), kept: kept.sort() }
+}
+
+function ownedByStack(path: string): boolean {
+  if (!existsSync(path)) {
+    return true
+  }
+  return readFileSync(path, "utf8").startsWith(marker)
 }
 
 function moduleFiles(name: string, root: string): string[] {

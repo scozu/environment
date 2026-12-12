@@ -31,10 +31,14 @@ function main(): number {
         init(process.cwd(), command.infra, command.traits)
         process.stdout.write("ok\n")
         return 0
-      case "guides":
-        writeGuides(process.cwd())
+      case "guides": {
+        const guides = writeGuides(process.cwd())
         process.stdout.write("ok\n")
+        if (guides.kept.length > 0) {
+          process.stderr.write(`${guides.kept.map((name) => `kept .guides/${name}`).join("\n")}\n`)
+        }
         return 0
+      }
       case "check": {
         const result = check(process.cwd())
         process.stdout.write(result.text)
