@@ -40,16 +40,16 @@ home/Library/Application Support/Cursor/User/globalStorage/
 home/Library/Application Support/Cursor/User/workspaceStorage/
 home/Library/Application Support/Cursor/User/History/
 
-# Claude Code machine-local state. Shared: settings.json, the pstack rule,
-# CLAUDE.md (link to ~/.agents/AGENTS.md), and skills (link to ~/.agents/skills).
-# settings.local.json is the per-machine override file.
+# Claude Code machine-local state. Shared and stowed: settings.json, the
+# pstack rule, and CLAUDE.md (link to ~/.agents/AGENTS.md). skills/ is not
+# in the package: scripts/link-agent-skills.sh points ~/.claude/skills at
+# ~/.agents/skills. settings.local.json is the per-machine override file.
 home/.claude/*
 !home/.claude/settings.json
 !home/.claude/rules/
 home/.claude/rules/*
 !home/.claude/rules/pstack-models.md
 !home/.claude/CLAUDE.md
-!home/.claude/skills
 
 # envd machine-local config (lives outside the Stow tree; ignored in case it is copied in)
 home/.config/envd/
