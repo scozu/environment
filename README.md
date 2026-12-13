@@ -33,6 +33,7 @@ state.
 ## What this repo contains
 
 - `home/` — the Stow package (dotfiles), target `$HOME`
+- `home/.local/bin/stack` — Effect project setup (`stack init`, `guides`, `check`, `drift`)
 - `scripts/doctor.sh` — read-only health check for the current machine
 - `scripts/envd-setup.sh` — ghost only: install/start envd and its 443 serve
 - `launchd/` — LaunchAgent templates rendered by setup scripts (not stowed)
@@ -74,14 +75,19 @@ them).
   (Zed settings, Cursor settings, OpenCode config): commit real setting
   changes, `git restore` the noise.
 - Stowed files: `.zshenv` (PATH), `.zshrc`, `.ssh/config`, Neovim config,
-  Ghostty config, Zed settings, OpenCode `opencode.jsonc`, `AGENTS.md` and
-  `skills/` (`fan-out`, `effect-stack`, `effect`, `tear`, `ultracite`),
-  Claude Code `~/.claude/settings.json`,
-  `~/.claude/rules/pstack-models.md`, and the skill links in
-  `~/.claude/skills`, Rex `~/.config/rex/init.lua`, Cursor rules
-  (`~/.cursor/rules/*.mdc`), and the `rex`, `envd`, and
+  Ghostty config, Zed settings, OpenCode `opencode.jsonc`, the shared agent
+  tree `~/.agents/AGENTS.md` and `~/.agents/skills/` (`fan-out`,
+  `effect-stack`, `effect`, `tear`, `ultracite`). The same files are linked
+  for OpenCode (`~/.config/opencode/AGENTS.md`, `skills/`), Claude Code
+  (`~/.claude/CLAUDE.md`, `skills/`), and Cursor (`~/.cursor/rules/agents.mdc`,
+  `skills/`). Also Claude Code `~/.claude/settings.json`,
+  `~/.claude/rules/pstack-models.md`, Rex `~/.config/rex/init.lua`, Cursor
+  rules (`~/.cursor/rules/*.mdc`), and the `rex`, `envd`, `stack`, and
   `beancounter` scripts in `~/.local/bin` (envd's server is
-  `~/.local/share/envd/envd.ts`).
+  `~/.local/share/envd/envd.ts`, stack's is `~/.local/share/stack/cli.ts`).
+- If stow conflicts because `~/.claude/skills` or `~/.config/opencode/skills`
+  is already a directory, remove that directory (its entries are symlinks
+  into this repo) and stow again.
   Cursor `User/settings.json` is deliberately **not** stowed — the app
   rewrites it as state (see `docs/workflows.md`).
 - Machine-specific values go in the gitignored `.local` files, which the

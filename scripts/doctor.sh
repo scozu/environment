@@ -51,6 +51,37 @@ check "tools match pinned versions" "$REPO/scripts/sync-tools.sh" --check
 check "ffmpeg is the pinned static build and encodes a frame" sh -c 'case "$(command -v ffmpeg)" in "$HOME/.local/bin/"*) ;; *) exit 1 ;; esac && ffmpeg -v error -f lavfi -i color=c=black:s=2x2 -frames:v 1 -f rawvideo -pix_fmt rgb24 - | wc -c | grep -qx " *12"'
 check "uv and uvx resolve from ~/.local/bin" sh -c 'for t in uv uvx; do case "$(command -v $t)" in "$HOME/.local/bin/"*) ;; *) exit 1 ;; esac; done'
 
+echo "agents"
+check "AGENTS.md is one file for OpenCode, Claude, and Cursor" python3 -c '
+import os, sys
+home = os.path.expanduser("~")
+canon = os.path.realpath(os.path.join(home, ".agents/AGENTS.md"))
+paths = [
+    ".config/opencode/AGENTS.md",
+    ".claude/CLAUDE.md",
+    ".cursor/rules/agents.mdc",
+]
+ok = os.path.isfile(canon)
+for rel in paths:
+    ok = ok and os.path.realpath(os.path.join(home, rel)) == canon
+sys.exit(0 if ok else 1)
+'
+check "skills are one directory for OpenCode, Claude, and Cursor" python3 -c '
+import os, sys
+home = os.path.expanduser("~")
+canon = os.path.realpath(os.path.join(home, ".agents/skills"))
+paths = [
+    ".config/opencode/skills",
+    ".claude/skills",
+    ".cursor/skills",
+]
+ok = os.path.isdir(canon)
+for rel in paths:
+    ok = ok and os.path.realpath(os.path.join(home, rel)) == canon
+sys.exit(0 if ok else 1)
+'
+check "stack resolves from ~/.local/bin" zsh -c 'case "$(command -v stack)" in "$HOME/.local/bin/"*) ;; *) exit 1 ;; esac'
+
 # rustup is a sync-tools pin on macOS only (Linux assets are in the script
 # but TOOLS skips it on the box, which may already have a system rustc).
 # Skip cleanly on Linux, whether or not rustup is present there.
