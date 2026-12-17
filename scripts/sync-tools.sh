@@ -74,14 +74,14 @@ pin() { case "$1" in    # pinned version, bare semver
   pnpm) echo 12.29.0 ;;
   bun)  echo 1.4.5 ;;
   node) echo 24.24.0 ;;
-  gh)   echo 2.107.0 ;;
-  cloudflared) echo 2026.12.0 ;;   # sha256 per asset: pinsum()
-  claude) echo 2.1.348 ;;
+  gh)   echo 2.108.0 ;;
+  cloudflared) echo 2026.12.1 ;;   # sha256 per asset: pinsum()
+  claude) echo 2.1.351 ;;
   ffmpeg) echo 9.1 ;;   # static build; build ids: ffbuild(), sha256: pinsum()
   rustup) echo 1.29.3 ;;  # rustup-init; no toolchain is installed by the pin
   cmake) echo 4.5.1 ;;    # official Kitware binary; build-only dep of poppler
   poppler) echo 26.12.0 ;;  # source build of pdftotext; private static freetype 2.15.0
-  uv) echo 0.13.16 ;;
+  uv) echo 0.13.17 ;;
 esac; }
 
 tag() { case "$1" in    # upstream release tag for the pinned version
@@ -197,10 +197,10 @@ esac; }
 # the linux ones also match the release notes. Bump them with the pin.
 pinsum() { case "$1" in
   poppler-26.12.0.tar.xz) echo 1c15f3b4ce790e30bc3c4d32d98efb068a4d48701820ea377d257ced083be024 ;;
-  cloudflared-darwin-arm64.tgz) echo 898c3fbb9660b56c1badc03e9cb978e9c503c206dc9ce611126da681de726d60 ;;
-  cloudflared-darwin-amd64.tgz) echo 09d1bf18ac1659e14d008e4111be2e312b0227173ace39f96219c8e1fa3bf5a7 ;;
-  cloudflared-linux-amd64)      echo 55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef ;;
-  cloudflared-linux-arm64)      echo 113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373 ;;
+  cloudflared-darwin-arm64.tgz) echo 9d632cca1a44988dc173a7de348589e5b0bdb67d37903f0474dfb0d62215aebb ;;
+  cloudflared-darwin-amd64.tgz) echo 647e4c9fdad530636928e855c40a8d612c54d3901e3082382589a459204d30b4 ;;
+  cloudflared-linux-amd64)      echo 0b11d07d65a43a66da5f9a883a8defe8aa5da0d69b4cfcf461601cd32cbf7657 ;;
+  cloudflared-linux-arm64)      echo b577984c074b37547753266775915340caf31b43893d26f62093bec172b89ae9 ;;
   # nvim and pnpm publish no checksums: sha256 of each release asset, from
   # the download, cross-checked against the GitHub release asset digest
   nvim-macos-arm64.tar.gz)       echo e7370c530d093f0e3091fb49a0251f541bfa2dcadc09f39acc78521e0f011c47 ;;
