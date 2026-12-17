@@ -229,7 +229,7 @@ cd ~/Developer/environment
 git revert <commit>      # restores the old pins, checksums and inventory rows
 scripts/sync-tools.sh    # reinstalls the old versions
 git push origin main
-ssh silence 'zsh -ic "cd ~/Developer/environment && git pull --ff-only -q && stow --no-folding -t \$HOME home && scripts/sync-tools.sh"'
+ssh silence 'zsh -ic "cd ~/Developer/environment && git pull --ff-only -q && stow --no-folding -t \$HOME home && scripts/link-agent-skills.sh && scripts/sync-tools.sh"'
 ```
 
 The next run proposes the same bump again, so fix the cause, or unload the
@@ -237,7 +237,7 @@ agent until the fix lands.
 
 **TODO (the box, Linux):** auto-update does not reach the box, which has no
 SSH alias from ghost. After each auto-update commit, run
-`git pull --ff-only && scripts/sync-tools.sh` on the box, or use the ghost-env
+`git pull --ff-only && scripts/link-agent-skills.sh && scripts/sync-tools.sh` on the box, or use the ghost-env
 `repo_pull` and `sync_tools_check` tools.
 
 OpenCode is not part of this loop: on the Macs it follows the desktop app (see

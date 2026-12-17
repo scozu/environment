@@ -102,20 +102,29 @@ unclear; update it when workflows change.
 - **Repo**: `github.com/scozu/environment` (public, deliberately secrets-free).
   Stow package `home` → target `$HOME`:
   ```sh
-  cd ~/Developer/environment && stow --no-folding -t "$HOME" home
+  cd ~/Developer/environment
+  stow --no-folding -t "$HOME" home
+  scripts/link-agent-skills.sh
   ```
 - **Shared via Stow**: `.zshenv` (PATH), `.zshrc`, `~/.ssh/config`, Neovim
   baseline, Ghostty, Zed `settings.json`, OpenCode `opencode.jsonc`, and one
   agent tree: `~/.agents/AGENTS.md` plus `~/.agents/skills/` (`fan-out`,
-  `effect-stack`, `effect`, `tear`, `ultracite`). OpenCode, Claude Code, and
-  Cursor link those files (`~/.config/opencode/`, `~/.claude/CLAUDE.md` and
-  `skills/`, `~/.cursor/rules/agents.mdc` and `skills/`). Also Claude Code
+  `effect-stack`, `effect`, `tear`, `ultracite`). `--no-folding` leaves
+  `~/.agents/skills` a real directory and links each repo skill into it, so
+  other CLIs can install skills beside those (`rex skill setup` writes
+  `~/.agents/skills/rex/`). OpenCode, Claude Code, and Cursor share
+  `AGENTS.md` through Stow (`~/.config/opencode/AGENTS.md`,
+  `~/.claude/CLAUDE.md`, `~/.cursor/rules/agents.mdc`). Their `skills`
+  directories are not stowed: `scripts/link-agent-skills.sh` points
+  `~/.config/opencode/skills`, `~/.claude/skills`, and `~/.cursor/skills` at
+  `~/.agents/skills`. Run it after stow on each machine; pull does not
+  retarget those three links. If the script stops because one of them is a
+  real directory, move any extra skills into `~/.agents/skills`, remove the
+  directory, and run it again. Also Claude Code
   `~/.claude/settings.json`, `~/.claude/rules/pstack-models.md`, and Cursor
   rules (`~/.cursor/rules/*.mdc`). Grok Bot on the box reads the Claude Code
   copies. Cursor cloud agents do not receive `~/.cursor/skills` from the Mac;
   the files live in this repo when the agent has the environment checkout.
-  If stow conflicts on `skills` because that path is already a directory,
-  remove the directory (the entries are symlinks) and stow again.
   `~/.claude` itself stays a real directory: sessions, projects, plugins,
   caches, and `settings.local.json` (per-machine overrides) never leave the
   machine.
@@ -192,9 +201,10 @@ A project's own AGENTS.md, brief, or existing framework wins: do not rewrite
 Rust, or an existing Astro, React, or wrangler app, into Effect unless asked.
 The short form is in `AGENTS.md` so a model that skips the skill still has it.
 
-The other skills are pinned copies, shared with Claude Code by symlinks in
-`~/.claude/skills`: `effect` (Kit Langton, Effect v4), `tear` (property and
-model tests), `ultracite` (oxlint setup and the lint loop). Refresh them with
+The other skills are pinned copies in `~/.agents/skills`, which is the same
+directory Claude Code, OpenCode, and Cursor see (`scripts/link-agent-skills.sh`):
+`effect` (Kit Langton, Effect v4), `tear` (property and model tests),
+`ultracite` (oxlint setup and the lint loop). Refresh them with
 `scripts/sync-agent-skills.sh`, update the pins in the effect-stack skill, and
 review the diff before committing. Do not let that script commit.
 
@@ -267,9 +277,11 @@ redeclaring that server without `disabled`.
 ### 5. Editing shared config (the Stow loop)
 
 1. Edit files under `~/Developer/environment/home/...` on either machine.
-2. `stow --no-folding -n -t "$HOME" home` (dry run) → real run.
+2. `stow --no-folding -n -t "$HOME" home` (dry run) → real run. Then
+   `scripts/link-agent-skills.sh` (the three `skills` links are not stowed).
 3. `git add/commit/push`; on the other machine: `git pull` (symlinks update
-   in place — no re-stow needed).
+   in place — no re-stow needed) and `scripts/link-agent-skills.sh` if the
+   skills links are not already pointed at `~/.agents/skills`.
 4. `git status` habit: GUI apps rewrite their own files through symlinks
    (Zed settings, Claude Code `settings.json`, Cursor `settings.json`,
    OpenCode `cli.json` — `cli.json` and Cursor `cli-config.json` are
@@ -281,7 +293,7 @@ redeclaring that server without `disabled`.
 ### 6. The box (Linux)
 
 - **TODO**: auto-update does not reach the box (no SSH alias from ghost). After
-  each `auto-update:` commit, run `git pull --ff-only && scripts/sync-tools.sh`
+  each `auto-update:` commit, run `git pull --ff-only && scripts/link-agent-skills.sh && scripts/sync-tools.sh`
   there, or use the ghost-env `repo_pull` and `sync_tools_check` tools (see
   [tools.md](tools.md#automatic-bumps-ghost)).
 - Bootstrap (once): system packages from apt — `zsh` (doctor and the stowed
@@ -291,8 +303,8 @@ redeclaring that server without `disabled`.
   is unverified on Linux — find it with `apt-file search /usr/bin/shasum`).
   Everything else follows the playbook: build stow 2.4.1 into `~/.local/opt/stow`, then
   `stow --no-folding -n -v -t "$HOME" home` → move conflicts aside as
-  `<file>.pre-stow` → apply, then `scripts/sync-tools.sh`, then
-  `scripts/doctor.sh`.
+  `<file>.pre-stow` → apply, then `scripts/link-agent-skills.sh`, then
+  `scripts/sync-tools.sh`, then `scripts/doctor.sh`.
 - `~/.ssh/config.local` on the box holds `IgnoreUnknown UseKeychain`: the
   shared `~/.ssh/config` uses the Apple-only `UseKeychain` option, which
   Linux OpenSSH rejects otherwise. `~/.ssh` must be mode 700 (doctor checks it).
@@ -396,6 +408,7 @@ redeclaring that server without `disabled`.
   cd ~/Developer/environment && git pull --ff-only
   stow --no-folding -n -v -t "$HOME" home   # dry run
   stow --no-folding -t "$HOME" home
+  scripts/link-agent-skills.sh
   scripts/envd-setup.sh
   scripts/doctor.sh
   ```
@@ -411,7 +424,8 @@ redeclaring that server without `disabled`.
 - `ssh silence` works from ghost non-interactively (bare MagicDNS name; no alias
   in `~/.ssh/config`). ghost manages silence over SSH. To update silence, run these from
   ghost: `git pull --ff-only` in `~/Developer/environment`, then Stow
-  (`stow --no-folding -t "$HOME" home`), then doctor. Run doctor in a zsh
+  (`stow --no-folding -t "$HOME" home`), then `scripts/link-agent-skills.sh`,
+  then doctor. Run doctor in a zsh
   interactive shell, because silence sets `OPENCODE_SERVER_PASSWORD` in
   `~/.zshrc.local`, which a plain SSH command does not load:
   `ssh silence 'zsh -ic "cd ~/Developer/environment && scripts/doctor.sh"'`.

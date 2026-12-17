@@ -66,18 +66,24 @@ for rel in paths:
     ok = ok and os.path.realpath(os.path.join(home, rel)) == canon
 sys.exit(0 if ok else 1)
 '
+# ~/.agents/skills stays a real directory (stow --no-folding) so CLIs can
+# install skills into $HOME. The three tool paths are symlinks to that
+# directory, created by scripts/link-agent-skills.sh. A stow link into the
+# package resolves inside the repo and hides those installs, so this fails.
 check "skills are one directory for OpenCode, Claude, and Cursor" python3 -c '
 import os, sys
 home = os.path.expanduser("~")
-canon = os.path.realpath(os.path.join(home, ".agents/skills"))
+canon_path = os.path.join(home, ".agents/skills")
+ok = os.path.isdir(canon_path) and not os.path.islink(canon_path)
+canon = os.path.realpath(canon_path)
 paths = [
     ".config/opencode/skills",
     ".claude/skills",
     ".cursor/skills",
 ]
-ok = os.path.isdir(canon)
 for rel in paths:
-    ok = ok and os.path.realpath(os.path.join(home, rel)) == canon
+    path = os.path.join(home, rel)
+    ok = ok and os.path.islink(path) and os.path.realpath(path) == canon
 sys.exit(0 if ok else 1)
 '
 check "stack resolves from ~/.local/bin" zsh -c 'case "$(command -v stack)" in "$HOME/.local/bin/"*) ;; *) exit 1 ;; esac'

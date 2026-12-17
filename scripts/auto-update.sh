@@ -264,8 +264,8 @@ if ! "${SSH[@]}" "$PEER" true >/dev/null 2>&1; then
   say "silence unreachable: it catches up on the next bump"
   exit 0
 fi
-if "${SSH[@]}" "$PEER" 'zsh -ic "cd ~/Developer/environment && git pull --ff-only -q && stow --no-folding -t \$HOME home && scripts/sync-tools.sh"' >"$TMP/silence.out" 2>&1; then
-  say "silence: pulled, stowed and synced"
+if "${SSH[@]}" "$PEER" 'zsh -ic "cd ~/Developer/environment && git pull --ff-only -q && stow --no-folding -t \$HOME home && scripts/link-agent-skills.sh && scripts/sync-tools.sh"' >"$TMP/silence.out" 2>&1; then
+  say "silence: pulled, stowed, linked skills, and synced"
 else
   say "silence: update failed:"; log_tail "$TMP/silence.out"
   exit 1
