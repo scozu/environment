@@ -4,7 +4,7 @@
   "update": "auto",
   // New sessions start on the big model; subagents and the hidden helpers use
   // the cheap one (without a model they inherit the session's).
-  "model": "claude-agent/opus",
+  "model": "openai/gpt-6.3-astra",
   "agents": {
     "general": { "model": "opencode-go/deepseek-v4.1-flash" },
     "explore": { "model": "opencode-go/deepseek-v4.1-flash" },

@@ -1,4 +1,4 @@
-// Shared shape for usage pools (Claude, OpenCode Go, later GPT).
+// Shared shape for usage pools (ChatGPT Plus, OpenCode Go).
 
 // The server plugin context. Kept loose on purpose: the SDK types are only
 // available once OpenCode loads the plugin, and every call we make is covered
@@ -8,8 +8,8 @@ export type Ctx = any
 
 // ok/room: no constraint. ahead: on track to overshoot before reset; still
 // usable, prefer the other pool for borderline work. tight: at or near a hard
-// limit now; move work off it.
-export type Verdict = "room" | "ok" | "ahead" | "tight"
+// limit now; move work off it. unknown: no reading.
+export type Verdict = "room" | "ok" | "ahead" | "tight" | "unknown"
 
 export interface Window {
   /** "session", "week", "5h", "month" */

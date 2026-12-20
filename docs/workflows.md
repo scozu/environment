@@ -141,22 +141,28 @@ unclear; update it when workflows change.
 
 OpenCode runs with its default agents (build, plan, general, explore) and
 default context, step and permission settings. New sessions start on
-`claude-agent/opus`; `general`, `explore` and the hidden `compaction`, `title`
+`openai/gpt-6.3-astra`; `general`, `explore` and the hidden `compaction`, `title`
 and `summary` agents use `opencode-go/deepseek-v4.1-flash`, since without a
 model they inherit the session's.
 
 **beancounter** (`opencode-plugins/beancounter` in this repo, not stowed: `opencode.jsonc` lists it by path, because OpenCode skips a plugin folder made of per-file symlinks) is a plugin with
 two parts:
 
-- A `beancounter` tool any agent can call. Per pool (Claude, OpenCode Go) it
+- A `beancounter` tool any agent can call. Per pool (ChatGPT Plus, OpenCode Go) it
   returns each window's used %, pace, projection to reset, reset time and
   limited flag, plus a verdict with a reason: `room`/`ok` (no constraint),
   `ahead` (on track to overshoot before reset: still used, only borderline
-  work shifts) or `tight` (near a hard limit now: work moves off it). With
-  `report: true` it adds recent steps and tokens by agent and model. Claude
-  readings come from `claude -p "/usage"` and are cached for 5 minutes; Go
-  comes from the server's `/api/experimental/usage/limits`. The rules are in
-  `pools/claude.ts` and `pools/go.ts`.
+  work shifts), `tight` (near a hard limit now: work moves off it) or
+  `unknown` (no reading). With `report: true` it adds recent steps and tokens
+  by agent and model. ChatGPT readings come from
+  `GET https://chatgpt.com/backend-api/wham/usage` using the ChatGPT desktop
+  app's Codex OAuth credentials in `~/.codex/auth.json` (read in memory only;
+  tokens and account IDs are never logged, and the file is never refreshed or
+  rewritten). Windows are identified by `limit_window_seconds` (`18000` = 5h,
+  `604800` = weekly), not by primary vs secondary position. A missing
+  `auth.json` or a 401/error returns `unknown` with a brief note. Go comes
+  from the server's `/api/experimental/usage/limits`. The rules are in
+  `pools/chatgpt.ts` and `pools/go.ts`.
 - A desktop panel (side panel **+** > Beancounter, or the Command palette),
   styled after the Console: a card of limits per pool with reset times, and
   the most used models (24h/7d). After editing `gui.tsx`, run `bun install`
@@ -169,19 +175,18 @@ On a new machine, run `bun install` once in `opencode-plugins/beancounter`
 `beancounter` in the terminal runs the same plugin code (via bun): no args
 prints one line ending in the verdicts, `--json` the tool's JSON, `report [range]`
 the usage by agent and model. Each run logs a line to
-`~/.local/state/beancounter.log` (machine-local); Claude falls back to it, and
-to the old `ai-usage.log`, when `claude` gives no reading.
+`~/.local/state/beancounter.log` (machine-local).
 
 **fan-out** (`~/.config/opencode/skills/fan-out/SKILL.md`) is how the big
 model splits work. `AGENTS.md` tells the main agent (`build` or `plan`, not
 subagents) to load it for anything bigger than a quick edit or a short answer;
 type `@fan-out` to load it explicitly. It calls `beancounter`, picks each
 chunk's model by difficulty (lookups, mechanical work and ordinary changes on
-Flash; harder chunks on Sonnet; the hardest on Opus), lets the verdicts shift
-only the edges (Go `ahead` sends borderline changes to Sonnet; Go `tight` moves
-cheap work to Claude Haiku; Claude `tight` sends harder chunks to DeepSeek V4
-Pro), briefs the chunks and synthesizes the results. `plan` dispatches only
-`explore`.
+Flash; harder chunks on ChatGPT Sol `openai/gpt-6.2-sol`; the hardest on
+ChatGPT Astra `openai/gpt-6.3-astra`), lets the verdicts shift only the edges
+(Go `ahead` sends borderline changes to Sol; Go `tight` moves cheap work to
+Sol; ChatGPT `tight` sends harder chunks to DeepSeek V4 Pro), briefs the
+chunks and synthesizes the results. `plan` dispatches only `explore`.
 
 Changing subscriptions means editing the roster in the skill and the `model`
 lines in `opencode.jsonc`, and adding a `pools/` module to beancounter.

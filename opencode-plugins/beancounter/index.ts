@@ -12,9 +12,9 @@ export default Plugin.define({
       editor.add({
         name: "beancounter",
         description:
-          "Current usage limits and headroom per pool (Claude, OpenCode Go), and recent usage by agent and model. " +
+          "Current usage limits and headroom per pool (ChatGPT Plus, OpenCode Go), and recent usage by agent and model. " +
           "Call this before choosing models: it reports each pool's windows with used percent, pace, reset time and " +
-          "whether it is limited, plus a verdict per pool: room or ok (no constraint), ahead (on track to overshoot before reset: still usable, prefer the other pool only for borderline work), tight (at or near a hard limit now: move work off it), with a reason. Set report to false to skip " +
+          "whether it is limited, plus a verdict per pool: room or ok (no constraint), ahead (on track to overshoot before reset: still usable, prefer the other pool only for borderline work), tight (at or near a hard limit now: move work off it), unknown (no reading), with a reason. Set report to false to skip " +
           "the recent-usage section.",
         input: {
           type: "object",
@@ -30,20 +30,23 @@ export default Plugin.define({
           },
           additionalProperties: false,
         },
-        execute: async (input: { range?: string; report?: boolean }) => {
-          const result = await readUsage(ctx, input ?? {})
+        execute: async (input: unknown) => {
+          const parsed = (input ?? {}) as { range?: string; report?: boolean }
+          const result = await readUsage(ctx, parsed)
           return { content: JSON.stringify(result, null, 2) }
         },
       })
     })
 
-    // The desktop panel reads through this RPC, so it gets the same cache the
-    // tool does: claude -p is never run more often than the tool runs it.
+    // The desktop panel reads through this RPC, so it gets the same live
+    // reading the tool does.
     await ctx.rpc.register(Beancounter, {
       // RPC validates strict JSON: drop undefined fields (a window without a
       // pace) the way the tool's JSON.stringify does.
-      read: async (input: { range?: string; report?: boolean }) =>
-        JSON.parse(JSON.stringify(await readUsage(ctx, input ?? {}))),
+      read: async (input: unknown) => {
+        const parsed = (input ?? {}) as { range?: string; report?: boolean }
+        return JSON.parse(JSON.stringify(await readUsage(ctx, parsed)))
+      },
     })
   },
 })
