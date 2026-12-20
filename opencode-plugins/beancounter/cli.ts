@@ -9,7 +9,6 @@
 //
 // Each plain run logs its line to ~/.local/state/beancounter.log (machine-local,
 // never committed), skipping a line identical to one logged in the last 60s.
-// pools/claude.ts reads that log as a fallback when `claude` gives no reading.
 // Exits 0 whatever a pool says; a source that fails prints as "unknown".
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -21,7 +20,7 @@ import { readUsage } from "./usage"
 
 const HELP = `usage: beancounter [--json | report [range] | --help]
 
-  (no args)        one line of Claude plan and OpenCode Go usage, ending in a
+  (no args)        one line of ChatGPT Plus and OpenCode Go usage, ending in a
                    verdict per pool; logged to ~/.local/state/beancounter.log
   --json           the same JSON the beancounter tool returns, without the report
   report [range]   steps and tokens by agent and model; range is 90m, 24h
@@ -29,8 +28,8 @@ const HELP = `usage: beancounter [--json | report [range] | --help]
 
 Verdicts: room/ok = no constraint; ahead = on track to overshoot before reset
 (still usable, prefer the other pool only for borderline work); tight = at or
-near a hard limit now (move work off the pool). The rules are in pools/claude.ts
-and pools/go.ts in the beancounter plugin.`
+near a hard limit now (move work off the pool); unknown = no reading. The rules
+are in pools/chatgpt.ts and pools/go.ts in the beancounter plugin.`
 
 const home = homedir()
 const cacheFile = join(process.env.BEANCOUNTER_CACHE || join(home, ".cache/beancounter"), "storage.json")
@@ -94,7 +93,7 @@ function context(range = "24h") {
   return { storage, session: session(since) }
 }
 
-/** "claude session 15% (pace 19%) week 32% (pace 18%) (cached 3m)" and its Go twin. */
+/** "chatgpt 5h 15% (pace 19%) week 32% (pace 18%)" and its Go twin. */
 function part(reading: PoolReading | undefined) {
   const name = reading?.pool ?? "?"
   if (!reading || reading.windows.length === 0) return `${name} unknown`
@@ -124,9 +123,7 @@ async function loggedRecently(line: string) {
 
 async function summary() {
   const { pools } = await readUsage(context(), { report: false })
-  // The log line carries the verdict-free part of the old format first, so
-  // pools/claude.ts reads it back: "<ts> claude session N% (pace N%) week N% (pace N%) | ...".
-  const line = `${part(pools.claude)} | ${part(pools.go)} | ${verdict(pools.claude)} | ${verdict(pools.go)}`
+  const line = `${part(pools.chatgpt)} | ${part(pools.go)} | ${verdict(pools.chatgpt)} | ${verdict(pools.go)}`
   console.log(line)
   try {
     if (!(await loggedRecently(line))) {

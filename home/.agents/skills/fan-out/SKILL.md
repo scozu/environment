@@ -10,10 +10,12 @@ You are the big model. Think, decide and review; let cheaper models do the bulk.
 Call the `beancounter` tool (`report: false`) at the start, and again before
 each large batch. Each pool has a verdict and a reason:
 
-- `room` (Claude) / `ok` (Go): no constraint.
+- `room` (ChatGPT) / `ok` (Go): no constraint.
 - `ahead`: on track to overshoot before reset. Still usable; it only tips
   borderline chunks to the other pool.
 - `tight`: at or near a hard limit now. Move work off it.
+- `unknown`: no reading. Treat ChatGPT as usable unless a later call reports
+  `tight`.
 
 ## 2. Pick by difficulty first
 
@@ -26,27 +28,28 @@ subscriptions change, edit this table and the `model` lines in
 | lookups: finding and reading code, docs, logs (`explore`) | `opencode-go/deepseek-v4.1-flash#low` | Go |
 | mechanical: edits spelled out, commands, tests, builds (`general`) | `opencode-go/deepseek-v4.1-flash` | Go |
 | ordinary code changes with a clear brief (`general`) | `opencode-go/deepseek-v4.1-flash#high` | Go |
-| harder: tricky changes, debugging, reviews of risky diffs | `claude-agent/sonnet` | Claude |
-| hardest: a self-contained design or deep debugging chunk | `claude-agent/opus` | Claude |
+| harder: tricky changes, debugging, reviews of risky diffs | `openai/gpt-6.2-sol` | ChatGPT |
+| hardest: a self-contained design or deep debugging chunk | `openai/gpt-6.3-astra` | ChatGPT |
 
-Go is far cheaper per request, so it carries the bulk. Claude carries the work
-that needs judgment. Never use `#max`, and never Go's Haiku (about 11x Flash
-against Go's limits). Move a chunk up one row only after it failed once, or
-when it plainly needs judgment.
+Go is far cheaper per request, so it carries the bulk. ChatGPT Plus carries the
+work that needs judgment. Never use `#max`, and never Go's Haiku (about 11x
+Flash against Go's limits). Move a chunk up one row only after it failed once,
+or when it plainly needs judgment.
 
 ## 3. Let usage adjust the edges
 
 Usage never moves bulk work wholesale; it shifts the borderline and the fallbacks.
 
-- Go `ahead`, Claude has room: keep lookups and mechanical work on Flash. Send
-  borderline ordinary changes (shared or core code, unclear scope) up to
-  Sonnet. Avoid DeepSeek V4 Pro (heavy on Go). Brief carefully so Flash chunks
-  succeed first time; retries are what burn Go.
-- Go `tight`: Haiku (`claude-agent/haiku`) takes lookups and mechanical work
-  until Go recovers; ordinary changes go to Sonnet.
-- Claude `ahead`: harder chunks still go to Sonnet; keep Opus for the hardest.
-  Borderline chunks stay on Flash `#high`.
-- Claude `tight`: no `claude-agent/*` subagents. Harder chunks go to
+- Go `ahead`, ChatGPT has room: keep lookups and mechanical work on Flash. Send
+  borderline ordinary changes (shared or core code, unclear scope) up to Sol
+  (`openai/gpt-6.2-sol`). Avoid DeepSeek V4 Pro (heavy on Go). Brief carefully
+  so Flash chunks succeed first time; retries are what burn Go.
+- Go `tight`: Sol (`openai/gpt-6.2-sol`) takes lookups and mechanical work
+  until Go recovers; ordinary changes go to Sol.
+- ChatGPT `ahead`: harder chunks still go to Sol; keep Astra
+  (`openai/gpt-6.3-astra`) for the hardest. Borderline chunks stay on Flash
+  `#high`.
+- ChatGPT `tight`: no `openai/*` subagents. Harder chunks go to
   `opencode-go/deepseek-v4-pro#high`, the hardest you do yourself. Keep replies
   short.
 - Both `tight`: tell the user; do only what can't wait, on Flash.

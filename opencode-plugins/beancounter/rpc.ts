@@ -1,5 +1,5 @@
 // The RPC between the server part and the desktop panel. The panel calls it
-// through ctx.client.rpc instead of reading Claude or the usage API itself.
+// through ctx.client.rpc instead of reading ChatGPT or the usage API itself.
 import { Rpc } from "@opencode/plugin/rpc"
 
 export const Beancounter = Rpc.define({

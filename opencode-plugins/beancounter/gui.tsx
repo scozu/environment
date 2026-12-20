@@ -1,7 +1,5 @@
 // The desktop panel, styled after the OpenCode Console: a card of limits per
-// pool and a card for the most used models. Data comes from the server part through the Beancounter RPC, which
-// reuses the tool's five-minute cache, so refreshing here never runs `claude -p`
-// more often than the tool does.
+// pool and a card for the most used models. Data comes from the server part through the Beancounter RPC.
 import { For, Match, Show, Switch, createSignal, onCleanup, type JSX } from "solid-js"
 import { Command, MenuItem, Panel, Plugin, usePlugin, type PanelTab } from "@opencode/plugin/gui"
 import { Beancounter } from "./rpc"
@@ -9,13 +7,13 @@ import type { PoolReading, Window } from "./pools/types"
 
 // A clock with a counterclockwise arrow, as the Console marks reset times. The
 // app's icon catalog has no such icon.
-// Provider marks, as the Console shows them: Anthropic from models.dev, Go from the Console.
-import anthropic from "./logos/anthropic.svg?raw"
+// Provider marks, as the Console shows them: OpenAI from models.dev, Go from the Console.
+import openai from "./logos/openai.svg?raw"
 import goLogo from "./logos/opencode-go.webp?inline"
 const history = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.65-3.93L2.5 5.7"/><path d="M2.5 2.7v3h3"/><path d="M8 5.25V8l2 1.25"/></svg>`
 
 const definition = Plugin.define({
-  icons: { history, anthropic },
+  icons: { history, openai },
   i18n: {
     en: {
       "panel.title": "Beancounter",
@@ -25,7 +23,7 @@ const definition = Plugin.define({
       "panel.error": "Couldn't read usage: {{message}}",
       "hero.read": "Last updated {{age}} ago",
       "hero.readNow": "Last updated just now",
-      "pool.claude": "Claude",
+      "pool.chatgpt": "ChatGPT",
       "pool.go": "OpenCode Go",
       "pool.none": "No limits to show.",
       "pool.logged": "from the usage log",
@@ -33,6 +31,7 @@ const definition = Plugin.define({
       "verdict.ok": "OK",
       "verdict.ahead": "Ahead of pace",
       "verdict.tight": "Tight",
+      "verdict.unknown": "Unknown",
       "window.session": "Session",
       "window.week": "Weekly",
       "window.5h": "5-hour window",
@@ -246,7 +245,7 @@ function Pool(props: { reading: PoolReading; now: number }) {
       title={ctx.t(`pool.${props.reading.pool}` as "pool.go")}
       subtitle={
         <>
-          <span style={{ color: props.reading.verdict === "tight" ? color.danger : props.reading.verdict === "ahead" ? color.warning : color.success }}>
+          <span style={{ color: props.reading.verdict === "tight" ? color.danger : props.reading.verdict === "ahead" ? color.warning : props.reading.verdict === "unknown" ? color.muted : color.success }}>
             {ctx.t(`verdict.${props.reading.verdict}`)}
           </span>
           <Show when={props.reading.reason}>
@@ -362,9 +361,9 @@ function Logo(props: { name: string; provider?: string }) {
         <Match when={props.provider === "opencode-go"}>
           <img src={goLogo} alt="" width={28} height={28} draggable={false} style={{ display: "block" }} />
         </Match>
-        <Match when={props.provider === "claude-agent" || props.provider === "anthropic"}>
+        <Match when={props.provider === "openai"}>
           <span style={{ color: color.text, display: "flex" }}>
-            <ctx.ui.Icon name={ctx.icons.anthropic} size="normal" />
+            <ctx.ui.Icon name={ctx.icons.openai} size="normal" />
           </span>
         </Match>
       </Switch>
@@ -446,8 +445,8 @@ function Usage() {
   }
   void load("24h")
 
-  // Five minutes matches the server's Claude cache, so polling never adds a
-  // `claude -p` run the tool would not have made. The clock only ages the text.
+  // Five minutes keeps the panel current without polling the usage APIs on
+  // every clock tick. The clock only ages the text.
   const refresh = setInterval(() => void load(range()), 5 * MINUTE)
   const clock = setInterval(() => setNow(Date.now()), 30_000)
   onCleanup(() => {
@@ -552,7 +551,7 @@ export default Plugin.define({
         },
         order: 60,
         kind: "menu",
-        icon: "status",
+        icon: "status" as const,
       },
       list: (input) => (input.open.includes("usage") ? [tab] : []),
       render: () => <Usage />,
@@ -566,17 +565,17 @@ export default Plugin.define({
     ctx.add(Command, () => ({
       id: "open",
       title: ctx.t("panel.title"),
-      keywords: "usage limits beancounter claude go",
+      keywords: "usage limits beancounter chatgpt go",
       run: open,
     }))
 
     ctx.add(MenuItem, () => {
       const session = ctx.sessions.current()
       return {
-        menu: "session.panel",
+        menu: "session.panel" as const,
         id: "usage",
         title: ctx.t("panel.title"),
-        icon: "status",
+        icon: "status" as const,
         opened: !!session && ctx.layout.state(`${ctx.id}:usage`, session) !== "closed",
         run: open,
       }
