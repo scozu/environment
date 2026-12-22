@@ -3,22 +3,26 @@ import { check } from "./check.ts"
 import { drift } from "./drift.ts"
 import { writeGuides } from "./guides.ts"
 import { init } from "./init.ts"
+import { references } from "./references.ts"
 
 type Command =
   | { readonly _tag: "init"; readonly infra: boolean; readonly traits: readonly string[] }
   | { readonly _tag: "guides" }
+  | { readonly _tag: "refs"; readonly infra: boolean }
   | { readonly _tag: "check" }
   | { readonly _tag: "drift" }
   | { readonly _tag: "help" }
 
 const help = `stack init [--infra] [--trait name]
+stack refs [--infra]
 stack guides
 stack check
 stack drift
 
 init    Ultracite oxlint, tsconfig, lefthook, traits, Effect reference
-        --infra also vendors Alchemy
-guides  write .guides from .reference
+        --infra also sets up Alchemy
+refs    restore and print external reference paths without changing the project
+guides  write .guides from cached references
 check   lint and typecheck; one line, details on failure
 drift   compare docs/tools.md pins with npm
 `
@@ -30,6 +34,11 @@ function main(): number {
       case "init":
         init(process.cwd(), command.infra, command.traits)
         process.stdout.write("ok\n")
+        return 0
+      case "refs":
+        for (const source of references(process.cwd(), { infra: command.infra })) {
+          process.stdout.write(`${source.name}: ${source.root}\n`)
+        }
         return 0
       case "guides": {
         const guides = writeGuides(process.cwd())
@@ -74,6 +83,11 @@ function parse(argv: readonly string[]): Command {
       return { _tag: "help" }
     case "init":
       return parseInit(rest)
+    case "refs":
+      if (rest.length && (rest.length !== 1 || rest[0] !== "--infra")) {
+        throw new StackError("usage: stack refs [--infra]")
+      }
+      return { _tag: "refs", infra: rest.length === 1 }
     case "guides":
       rejectArgs(command, rest)
       return { _tag: "guides" }

@@ -1,10 +1,11 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { StackError } from "./errors.ts"
 import { loadPins, packagePin, repoPin, type RepoPin } from "./pins.ts"
+import { references } from "./references.ts"
 import { pmExec, pmInstall, runOk, type Pm } from "./run.ts"
 import { defaultTraits, traitFile } from "./traits.ts"
 
@@ -26,24 +27,20 @@ export function init(cwd: string, infra: boolean, extraTraits: readonly string[]
     traitFile(name)
   }
 
-  const effect = resolveRepo("effect", "STACK_EFFECT_REMOTE", "STACK_EFFECT_REV", pins)
-  addSubtree(cwd, ".reference/effect", effect)
-  if (infra) {
-    const alchemy = resolveRepo("alchemy", "STACK_ALCHEMY_REMOTE", "STACK_ALCHEMY_REV", pins)
-    addSubtree(cwd, ".reference/alchemy", alchemy)
-  }
+  const sources = references(cwd, { infra, initializing: true })
+  const withInfra = sources.some((source) => source.name === "alchemy")
 
   const traitsPin = resolveRepo("effect-traits", "STACK_TRAITS_REMOTE", "STACK_TRAITS_REV", pins)
   copyTraits(cwd, traitsPin, traits)
 
   const pm = detectPm(cwd)
-  writePackageJson(cwd, pm, infra, pins)
+  writePackageJson(cwd, pm, withInfra, pins)
   writeIfManaged(cwd, "oxlint.config.ts", oxlintConfig)
   writeIfManaged(cwd, "oxfmt.config.ts", oxfmtConfig)
   writeIfManaged(cwd, "lefthook.yml", lefthookConfig(pm))
   copyFileSync(join(dirname(fileURLToPath(import.meta.url)), "tsconfig.base.json"), join(cwd, "tsconfig.base.json"))
   writeTsconfig(cwd)
-  writeAgents(cwd, infra)
+  writeAgents(cwd, withInfra)
   ensureGitignore(cwd)
 
   if (process.env.STACK_SKIP_INSTALL === "1") {
@@ -60,18 +57,6 @@ function resolveRepo(name: string, remoteEnv: string, revEnv: string, pins: Retu
     repository: process.env[remoteEnv] ?? pin.repository,
     commit: process.env[revEnv] ?? pin.commit,
   }
-}
-
-function addSubtree(cwd: string, prefix: string, pin: RepoPin): void {
-  const dest = join(cwd, prefix)
-  if (existsSync(dest) && readdirSync(dest).length > 0) {
-    return
-  }
-  const dirty = runOk(["git", "status", "--porcelain"], cwd).trim()
-  if (dirty) {
-    throw new StackError(`commit or stash changes before adding ${prefix}`)
-  }
-  runOk(["git", "subtree", "add", "--prefix", prefix, pin.repository, pin.commit, "--squash"], cwd)
 }
 
 function copyTraits(cwd: string, pin: RepoPin, names: readonly string[]): void {
@@ -175,7 +160,7 @@ function writeAgents(cwd: string, infra: boolean): void {
     return
   }
   const infraLine = infra
-    ? "Infrastructure is Alchemy. Read `.reference/alchemy` and `.guides/` before adding a resource.\n\n"
+    ? "Infrastructure is Alchemy. Read the cached provider source before adding a resource.\n\n"
     : ""
   const body = `<!-- ${managed} -->
 
@@ -183,7 +168,9 @@ function writeAgents(cwd: string, infra: boolean): void {
 
 Load \`effect-stack\` before changing TypeScript. It names when to load \`effect\`, \`ultracite\`, or \`tear\`.
 
-Read \`.guides/\` before guessing an API. \`.reference/\` is their source. Do not edit it. Traits in use are \`.agents/traits/\` (commit in \`.agents/traits.rev\`).
+Run \`stack refs\` to restore and locate the read-only sources pinned in \`.stack-references.json\`.
+Read their AGENTS.md and any project guides in \`.guides/\`; installed APIs win.
+Use Context.Service and explicit layers for dependencies. Traits in use are \`.agents/traits/\` (commit in \`.agents/traits.rev\`).
 
 ${infraLine}Check with \`stack check\`.
 `

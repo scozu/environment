@@ -10,4 +10,4 @@ Load `effect-stack` before writing or reviewing TypeScript, Effect, Alchemy, lin
 
 A project's own AGENTS.md, brief, or existing framework wins. Do not rewrite an existing Rust client, a generated SDK, or an existing Astro, React, Vite, or wrangler app into Effect unless asked.
 
-Sable, and BoneFolder's web presence, core API, and archival storage, are Effect + Alchemy. Set that TypeScript up with `stack init --infra`. BoneFolder's current Rust desktop client stays as it is.
+Sable and BoneFolder's hosted TypeScript use Effect + Alchemy. BoneFolder's Rust desktop client stays as it is. Follow existing projects' own setup and checks. Reserve `stack init --infra` for new projects adopting Effect + Alchemy. In projects with `.stack-references.json`, `stack refs` restores the pinned sources outside the repo.

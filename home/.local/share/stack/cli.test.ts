@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { describe, expect, test } from "bun:test"
 
 import { driftLines } from "./drift.ts"
-import { guideForSource, writeGuides } from "./guides.ts"
+import { guideForSource } from "./guides.ts"
 import { prepareScript } from "./init.ts"
 import { parsePins } from "./pins.ts"
 import { defaultTraits } from "./traits.ts"
@@ -104,6 +104,7 @@ function alchemyRepo(): { remote: string; rev: string } {
 
 function overrides(traits: { remote: string; rev: string }, effect: { remote: string; rev: string }, alchemy?: { remote: string; rev: string }) {
   return {
+    XDG_CACHE_HOME: mkdtempSync(join(tmpdir(), "stack-cache-")),
     STACK_SKIP_INSTALL: "1",
     STACK_TRAITS_REMOTE: traits.remote,
     STACK_TRAITS_REV: traits.rev,
@@ -195,8 +196,16 @@ describe("init", () => {
     const first = stack(["init", "--infra", "--trait", "name-option-bindings-maybe"], cwd, env)
     expect(first.status, first.stderr).toBe(0)
     expect(first.stdout).toBe("ok\n")
-    expect(existsSync(join(cwd, ".reference/effect/packages/effect/src/Clock.ts"))).toBe(true)
-    expect(existsSync(join(cwd, ".reference/alchemy/src/Secret.ts"))).toBe(true)
+    const cache = join(env.XDG_CACHE_HOME, "stack", "references")
+    expect(existsSync(join(cache, "effect", effect.rev, "packages/effect/src/Clock.ts"))).toBe(true)
+    expect(existsSync(join(cache, "alchemy", alchemy.rev, "src/Secret.ts"))).toBe(true)
+    expect(JSON.parse(readFileSync(join(cwd, ".stack-references.json"), "utf8"))).toEqual({
+      effect: effect.rev,
+      alchemy: alchemy.rev,
+    })
+    expect(existsSync(join(cwd, ".reference"))).toBe(false)
+    expect(run(["git", "diff", "--cached", "--name-only"], cwd).stdout).toBe("")
+    expect(run(["git", "rev-list", "--count", "HEAD"], cwd).stdout.trim()).toBe("1")
     expect(readFileSync(join(cwd, ".agents/traits.rev"), "utf8").trim()).toBe(traits.rev)
     expect(existsSync(join(cwd, ".agents/traits/tag-each-failure-reason.md"))).toBe(true)
     expect(existsSync(join(cwd, ".agents/traits/name-option-bindings-maybe.md"))).toBe(true)
@@ -212,32 +221,77 @@ describe("init", () => {
     expect(second.status, second.stderr).toBe(0)
     expect(run(["git", "rev-list", "--count", "HEAD"], cwd).stdout.trim()).toBe(commits)
 
-    const guides = stack(["guides"], cwd)
+    const guides = stack(["guides"], cwd, env)
     expect(guides.status, guides.stderr).toBe(0)
     const clock = readFileSync(join(cwd, ".guides/Clock.md"), "utf8")
     expect(clock).toContain("Use when the code needs the current time.")
     expect(clock).not.toContain("SHOULD_NOT_APPEAR")
     expect(existsSync(join(cwd, ".guides/alchemy-Secret.md"))).toBe(true)
-    const again = writeGuides(cwd)
+    const again = stack(["guides"], cwd, env)
+    expect(again.status, again.stderr).toBe(0)
     expect(readFileSync(join(cwd, ".guides/Clock.md"), "utf8")).toBe(clock)
-    expect(again.written).toContain("Clock.md")
 
     writeFileSync(join(cwd, ".guides/Clock.md"), "hand written\n")
-    const kept = writeGuides(cwd)
+    const kept = stack(["guides"], cwd, env)
+    expect(kept.status, kept.stderr).toBe(0)
     expect(readFileSync(join(cwd, ".guides/Clock.md"), "utf8")).toBe("hand written\n")
-    expect(kept.kept).toContain("Clock.md")
-    expect(kept.written).not.toContain("Clock.md")
+    expect(kept.stderr).toContain("kept .guides/Clock.md")
   })
 
   test("without --infra skips Alchemy", () => {
     const cwd = repo("plain-")
     writeFileSync(join(cwd, "package.json"), '{ "name": "plain", "private": true }\n')
     commitAll(cwd, "init")
-    const result = stack(["init"], cwd, overrides(traitRepo(), effectRepo()))
+    const effect = effectRepo()
+    const env = overrides(traitRepo(), effect)
+    const result = stack(["init"], cwd, env)
     expect(result.status, result.stderr).toBe(0)
-    expect(existsSync(join(cwd, ".reference/effect"))).toBe(true)
-    expect(existsSync(join(cwd, ".reference/alchemy"))).toBe(false)
+    expect(JSON.parse(readFileSync(join(cwd, ".stack-references.json"), "utf8"))).toEqual({ effect: effect.rev })
+    expect(existsSync(join(env.XDG_CACHE_HOME, "stack/references/alchemy"))).toBe(false)
+    expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toContain("stack refs")
     expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).toContain("stack check")
     expect(readFileSync(join(cwd, "AGENTS.md"), "utf8")).not.toContain("Alchemy")
+  })
+})
+
+describe("refs", () => {
+  test("restores pinned commits on a fresh clone, reuses them offline and protects local edits", () => {
+    const cwd = repo("fresh-")
+    const effect = effectRepo()
+    const env = overrides(traitRepo(), effect)
+    writeFileSync(join(cwd, ".stack-references.json"), JSON.stringify({ effect: effect.rev }))
+    commitAll(cwd, "pins only")
+    const first = stack(["refs"], cwd, { ...env, STACK_EFFECT_REV: "0".repeat(40) })
+    expect(first.status, first.stderr).toBe(0)
+    const path = join(env.XDG_CACHE_HOME, "stack/references/effect", effect.rev)
+    expect(first.stdout.trim()).toBe(`effect: ${path}`)
+    expect(run(["git", "rev-parse", "HEAD"], path).stdout.trim()).toBe(effect.rev)
+    const offline = { ...env, STACK_EFFECT_REMOTE: join(cwd, "missing") }
+    expect(stack(["refs"], cwd, offline).status).toBe(0)
+    writeFileSync(join(path, "local.txt"), "keep\n")
+    const dirty = stack(["refs"], cwd, offline)
+    expect(dirty.status).toBe(1)
+    expect(dirty.stderr).toContain("modified reference")
+    expect(readFileSync(join(path, "local.txt"), "utf8")).toBe("keep\n")
+    expect(run(["git", "status", "--porcelain"], cwd).stdout).toBe("")
+  })
+
+  test("supports existing infra projects without writing a manifest", () => {
+    const cwd = repo("custom-")
+    const env = overrides(traitRepo(), effectRepo(), alchemyRepo())
+    const result = stack(["refs", "--infra"], cwd, env)
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain("alchemy: ")
+    expect(stack(["guides"], cwd, env).stderr).toContain(".stack-references.json")
+    expect(run(["git", "status", "--porcelain"], cwd).stdout).toBe("")
+    expect(stack(["refs", "--other"], cwd, env).status).toBe(1)
+  })
+
+  test("rejects in-project caches and invalid object IDs before fetching", () => {
+    const cwd = repo("invalid-")
+    const env = overrides(traitRepo(), effectRepo())
+    expect(stack(["refs"], cwd, { ...env, XDG_CACHE_HOME: cwd }).stderr).toContain("outside the project")
+    writeFileSync(join(cwd, ".stack-references.json"), '{"effect":"../outside"}')
+    expect(stack(["refs"], cwd, env).stderr).toContain("full Git SHA")
   })
 })
