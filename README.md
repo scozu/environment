@@ -38,6 +38,7 @@ state.
   `.stack-references.json`; `stack refs` restores the pinned sources outside
   the repo. Existing projects follow their own setup and checks.
 - `scripts/doctor.sh` — read-only health check for the current machine
+- `scripts/link-agent-skills.sh` — point Claude, OpenCode, and Cursor `skills` at `~/.agents/skills`
 - `scripts/envd-setup.sh` — ghost only: install/start envd and its 443 serve
 - `launchd/` — LaunchAgent templates rendered by setup scripts (not stowed)
 - `docs/tailnet-policy.md` — proposed Tailscale policy for the box
@@ -68,6 +69,7 @@ in the same commit.
 cd ~/Developer/environment
 stow --no-folding -n -t "$HOME" home   # dry run — read it
 stow --no-folding -t "$HOME" home      # apply
+scripts/link-agent-skills.sh           # skills dirs -> ~/.agents/skills
 ```
 
 `--no-folding` links files but leaves parent directories real (`~/.cursor`
@@ -80,17 +82,24 @@ them).
 - Stowed files: `.zshenv` (PATH), `.zshrc`, `.ssh/config`, Neovim config,
   Ghostty config, Zed settings, OpenCode `opencode.jsonc`, the shared agent
   tree `~/.agents/AGENTS.md` and `~/.agents/skills/` (`fan-out`,
-  `effect-stack`, `effect`, `tear`, `ultracite`). The same files are linked
-  for OpenCode (`~/.config/opencode/AGENTS.md`, `skills/`), Claude Code
-  (`~/.claude/CLAUDE.md`, `skills/`), and Cursor (`~/.cursor/rules/agents.mdc`,
-  `skills/`). Also Claude Code `~/.claude/settings.json`,
+  `effect-stack`, `effect`, `tear`, `ultracite`). `--no-folding` leaves
+  `~/.agents/skills` a real directory and links each repo skill into it, so
+  other CLIs can install skills there (`rex skill setup` writes
+  `~/.agents/skills/rex/`). OpenCode (`~/.config/opencode/AGENTS.md`), Claude
+  Code (`~/.claude/CLAUDE.md`), and Cursor (`~/.cursor/rules/agents.mdc`)
+  still share `AGENTS.md` through Stow. The three `skills` directories are
+  not stowed: a package-relative symlink is adopted as a link into this
+  repo and hides skills installed in `$HOME`. After stow, on each machine,
+  `scripts/link-agent-skills.sh` points `~/.claude/skills`,
+  `~/.config/opencode/skills`, and `~/.cursor/skills` at `~/.agents/skills`.
+  Also Claude Code `~/.claude/settings.json`,
   `~/.claude/rules/pstack-models.md`, Rex `~/.config/rex/init.lua`, Cursor
   rules (`~/.cursor/rules/*.mdc`), and the `rex`, `envd`, `stack`, and
   `beancounter` scripts in `~/.local/bin` (envd's server is
   `~/.local/share/envd/envd.ts`, stack's is `~/.local/share/stack/cli.ts`).
-- If stow conflicts because `~/.claude/skills` or `~/.config/opencode/skills`
-  is already a directory, remove that directory (its entries are symlinks
-  into this repo) and stow again.
+- If `link-agent-skills.sh` stops because one of those `skills` paths is a
+  real directory or file, move any extra skills into `~/.agents/skills`,
+  remove that path, and run the script again.
   Cursor `User/settings.json` is deliberately **not** stowed — the app
   rewrites it as state (see `docs/workflows.md`).
 - Machine-specific values go in the gitignored `.local` files, which the
@@ -98,6 +107,9 @@ them).
   `~/.zshenv.local` (env vars), `~/.ssh/config.local` (SSH overrides).
 - On the other machine: `git pull` — existing symlinks update in place, no
   re-stow needed. On a machine without the links yet, run Stow after pulling.
+  The three `skills` links are not stowed, so pull does not retarget them.
+  After stow on a new machine, and whenever those links are missing or
+  wrong, run `scripts/link-agent-skills.sh`.
 - If the dry run reports a conflict, move that file out of `$HOME` and retry.
 
 ### 2. Tool loop — install or update a program
