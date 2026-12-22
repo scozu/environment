@@ -300,8 +300,9 @@ For a new project, `stack init [--infra]` writes `.stack-references.json` (commi
 only — track it) and shallow-clones Effect (plus Alchemy with `--infra`) into
 `${XDG_CACHE_HOME:-$HOME/.cache}/stack/references/<name>/<commit>`.
 `stack refs` on a fresh clone reads that manifest, restores missing cache
-entries, and prints their paths; without a manifest it uses the environment
-pins (`stack refs --infra` for an existing infra project like BoneFolder).
+entries, and prints their paths. In projects without a manifest, such as
+BoneFolder, `stack refs --infra` is an optional lookup for Effect and Alchemy.
+It uses the environment pins and leaves the project unchanged.
 `stack guides` is optional and requires the manifest. It can generate many
 module summaries; review the output before staging. For local edits or an
 unexpected revision in a cache entry, move the entry aside and run `stack refs`.
