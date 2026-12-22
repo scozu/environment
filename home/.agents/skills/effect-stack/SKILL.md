@@ -9,7 +9,7 @@ This is how TypeScript is written here. It is the stack from the "cheap model" n
 
 A project's own `AGENTS.md`, brief, or existing framework wins over this skill. Do not rewrite an existing Rust client, a generated SDK, Photoshop scripts, or an existing Astro, React, Vite, or wrangler app into Effect unless asked.
 
-Sable and BoneFolder's hosted TypeScript use Effect + Alchemy. Start new infrastructure projects with `stack init --infra`. For existing projects, follow their own setup and checks. BoneFolder's Rust desktop client stays as it is.
+Sable and BoneFolder's hosted TypeScript use Effect + Alchemy. BoneFolder's Rust desktop client stays as it is. Follow existing projects' own setup and checks. Using Effect or Alchemy does not imply a project uses the `stack` CLI.
 
 ## Before guessing an API
 
@@ -23,9 +23,9 @@ Read the reference, then the package installed in the project. The installed pac
 | `traits` | `SETUP.md` before configuring Traits |
 | `effect-tsgo` | Supported `tsrs`, TypeScript, and oxlint versions, and the `effecttsgo` rules |
 
-Read `.guides/` first if present. Run `stack refs` to print the external source paths for the commits in `.stack-references.json`. Without a manifest it uses the environment pins (`stack refs --infra` for BoneFolder). The checkouts under `~/.local/share/opencode/repos/` are the fallback. Leave all reference checkouts alone.
+Read `.guides/` first if present. In projects with `.stack-references.json`, `stack refs` restores missing Effect and optional Alchemy checkouts and prints their paths. Otherwise follow project instructions or use the read-only checkouts under `~/.local/share/opencode/repos/`.
 
-If a reference path is missing, restore it with `stack refs` (or `stack refs --infra`). Do not invent the API. Fetch the specific file from GitHub, or say the reference is not ready.
+If a reference is missing, fetch the specific file from GitHub or say the reference is not ready. Do not invent the API.
 
 ## Which skill to load
 
@@ -37,7 +37,7 @@ If a reference path is missing, restore it with `stack refs` (or `stack refs --i
 
 Follow the `effect` skill. On top of that, in an Effect project:
 
-- Copy only the traits you are actually applying. `stack init` starts from the core Effect set, not the Effect UI traits, and records the commit in `.agents/traits.rev`. Add another with `stack init --trait <name>`. Keep the filenames. Do not symlink the reference, and do not edit it.
+- Copy only the traits you are actually applying. During initial setup, `stack init` copies the core Effect set and records the commit in `.agents/traits.rev`. Use `--trait <name>` at that point. Keep the filenames. Do not symlink the reference, and do not edit it.
 - Prefer a trait or an oxlint rule over a new paragraph in `AGENTS.md`. A failure that keeps happening becomes a trait or a lint, not more instructions.
 - Tagged errors, `Match` or `Predicate.isTagged`, not hand-rolled `_tag` checks. `Schema.TaggedError`, not a hand-built error class, when it fits.
 - No `as any`, no `@ts-ignore`, no unchecked cast to silence the checker. A type assertion needs a `SAFETY:` comment if anti-slop is on.
@@ -69,11 +69,11 @@ On a TypeScript project that has joined this stack:
 
 ## Putting a project on this stack
 
-Only when asked, or when adding new application TypeScript to a project that has no stack of its own. Read the lockfile and `AGENTS.md` first. Use that package manager. Do not add a second lockfile.
+Use `stack init` for new projects adopting this stack (`stack init --infra` for Effect + Alchemy). Do not initialize or reinitialize an existing project unless explicitly asked. Read the lockfile and `AGENTS.md` first. Use that package manager. Do not add a second lockfile.
 
 `stack init` writes the Ultracite oxlint config (core, anti-slop, `@effect/tsgo` strict rules at error), copies the shared tsconfig base, installs lefthook, writes a short `AGENTS.md`, and copies the core Effect traits into `.agents/traits/`. Track `.stack-references.json` (commit IDs only). The shallow Effect checkout lives in `${XDG_CACHE_HOME:-$HOME/.cache}/stack/references/effect/<commit>`. `--infra` adds Alchemy to the cache. Existing tracked subtrees stay untouched.
 
-`stack refs` on a fresh clone restores missing cache entries from the manifest and prints their paths; without a manifest it uses the environment pins (`stack refs --infra` for an existing infra project like BoneFolder). `stack guides` is optional and reads cached references through the manifest to write `.guides/<module>.md`; read a guide before the source. `stack check` prints `pass` or `fail`. `stack drift` compares the pins in `docs/tools.md` with npm.
+Without a manifest, `stack refs` is an optional lookup using environment pins (`stack refs --infra` includes Alchemy). It leaves the project unchanged. `stack guides` requires the manifest and writes `.guides/<module>.md` from cached sources. `stack check` prints `pass` or `fail`. `stack drift` compares the pins in `docs/tools.md` with npm.
 
 Do not run `ultracite fix` on the whole tree unless asked.
 
