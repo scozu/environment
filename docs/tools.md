@@ -106,7 +106,7 @@ this table mirrors them and is updated in the same commit.
 | browse | OpenCode Browse CLI (Anomaly, `opencode.ai/browse/install`; self-updating, stable channel) | 0.1.5 on ghost and silence | `~/.local/bin/browse` | `browse` | Not pinned: it updates itself (`browse update --check`). Install with the official script and `--no-setup`, which only writes the binary after checking the release manifest's SHA-256 and size: `curl -fsSL https://opencode.ai/browse/install -o /tmp/browse-install.sh`, read it, then `bash /tmp/browse-install.sh --no-setup`. Skip `browse install`'s agent setup: OpenCode's MCP entry (`browse mcp`) is already in the stowed `opencode.jsonc` (OpenCode logs `mcp connect failed ... browse` on a machine without the binary). Claude Code keeps MCP servers in the machine-local `~/.claude.json`, so add it on each Mac with `claude mcp add --scope user browse -- ~/.local/bin/browse mcp` (done on ghost and silence). Each browser pairs once: add the OpenCode Browse extension from the Chrome Web Store, run `browse pair` in a terminal on that machine and enter the code in the extension's options; `browse pair --list` shows paired browsers. |
 | rex (shim) | repo script, stowed | — | `home/.local/bin/rex` (in this repo) | `rex` | Not an install: a wrapper for the Rex (superlogical) CLI, stowed on all three machines. macOS: never shadows a real rex — execs the first other `rex` on PATH (Rex terminals add one), else the newest numeric `~/Library/Application Support/com.superlogical.rex/RexServer/Versions/*/Rex Server.app/Contents/MacOS/rex`; errors if neither exists. Linux (box): Rex has no Linux build yet, so it runs ghost's newest rex over `ssh ghost` (which the box can't do today: no SSH from the box, see workflows.md) (`REX_SSH_HOST` overrides), args `%q`-quoted, exit code preserved, `ssh -t` only when stdin/stdout are a tty. Rex itself is the GUI app `Rex Beta.app` on the Macs (GUI apps table). |
 | envd (ghost-env MCP) | repo script, stowed | 1.0.0 | `home/.local/share/envd/envd.ts` + `home/.local/bin/envd` shim (in this repo) | `envd` | Not an install and not a pinned tool: a single-file bun (TypeScript) MCP server with no npm dependencies, run by the pinned bun above. Stowed on all three machines but only runs on ghost, as LaunchAgent `dev.scozu.envd` (template `launchd/dev.scozu.envd.plist`, installed by `scripts/envd-setup.sh`, never stowed). Listens on `127.0.0.1:8790`; tailnet-only `tailscale serve` on 443 fronts it at `https://ghost.tail483f5.ts.net/mcp`. Log `~/.local/var/envd.log`, config `~/.config/envd/env.local` (machine-local). Details in [workflows.md](workflows.md) ("envd"). |
-| stack | repo script, stowed | — | `home/.local/share/stack/cli.ts` + `home/.local/bin/stack` shim (in this repo) | `stack` | Not an install: Bun TypeScript with no npm dependencies, run by the pinned bun above. `init`, `guides`, `check`, `drift`. Pins and reference commits are in [Effect stack](#effect-stack). |
+| stack | repo script, stowed | — | `home/.local/share/stack/cli.ts` + `home/.local/bin/stack` shim (in this repo) | `stack` | Not an install: Bun TypeScript with no npm dependencies, run by the pinned bun above. `init`, `refs`, `guides`, `check`, `drift`. Pins and reference commits are in [Effect stack](#effect-stack). |
 | postgres | source build | 16.15 | `~/.local/opt/postgres` | `postgres`, `psql`, `pg_ctl`, `initdb`, `pg_isready` | Built `--without-icu`. The only server tool — see below. Minor updates rebuild in place (no dump, no `pg_upgrade`, but the configure `--prefix` must be the final path). 16.15 fixes many CVEs; note the new `output_plugin_libraries` whitelist if logical decoding is ever used. |
 
 ## GUI apps — the /Applications exception
@@ -296,10 +296,19 @@ prints nothing (exit 0) when every row matches. It installs nothing. Run it
 weekly. tsrs is the newest release `@effect/tsgo` lists for that pin, so it
 can sit behind npm until tsgo catches up. The tear row is `@anomaly/tear`.
 
-Reference commits are what `stack init` vendors with `git subtree add
---squash`. Sable, and BoneFolder's web presence, core API, and archival
-storage, use `stack init --infra` in that TypeScript tree. BoneFolder's
-current Rust desktop client and any generated SDK stay as they are.
+For a new project, `stack init [--infra]` writes `.stack-references.json` (commit IDs
+only — track it) and shallow-clones Effect (plus Alchemy with `--infra`) into
+`${XDG_CACHE_HOME:-$HOME/.cache}/stack/references/<name>/<commit>`.
+`stack refs` on a fresh clone reads that manifest, restores missing cache
+entries, and prints their paths; without a manifest it uses the environment
+pins (`stack refs --infra` for an existing infra project like BoneFolder).
+`stack guides` is optional and requires the manifest. It can generate many
+module summaries; review the output before staging. For local edits or an
+unexpected revision in a cache entry, move the entry aside and run `stack refs`.
+Existing custom projects do not rerun `stack init`; use their own checks.
+Prior tracked subtrees stay untouched. Sable and BoneFolder's hosted TypeScript
+use Effect + Alchemy. BoneFolder's Rust desktop client and generated SDK stay
+as they are.
 
 | Name | npm | Version |
 | --- | --- | --- |

@@ -33,7 +33,7 @@ state.
 ## What this repo contains
 
 - `home/` — the Stow package (dotfiles), target `$HOME`
-- `home/.local/bin/stack` — Effect project setup (`stack init`, `guides`, `check`, `drift`)
+- `home/.local/bin/stack` — Effect project setup (`stack init`, `refs`, `guides`, `check`, `drift`)
 - `scripts/doctor.sh` — read-only health check for the current machine
 - `scripts/envd-setup.sh` — ghost only: install/start envd and its 443 serve
 - `launchd/` — LaunchAgent templates rendered by setup scripts (not stowed)

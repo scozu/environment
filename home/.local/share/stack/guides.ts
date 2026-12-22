@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync,
 import { basename, join, relative } from "node:path"
 
 import { StackError } from "./errors.ts"
+import { references } from "./references.ts"
 
 const marker = "<!-- stack-guides -->"
 
@@ -89,23 +90,16 @@ export interface GuideWrite {
 }
 
 export function writeGuides(cwd: string): GuideWrite {
-  const reference = join(cwd, ".reference")
-  if (!existsSync(reference)) {
-    throw new StackError("no .reference directory; run stack init first")
+  if (!existsSync(join(cwd, ".stack-references.json"))) {
+    throw new StackError("stack guides needs .stack-references.json; use stack refs for unconfigured projects")
   }
+  const sources = references(cwd)
   const guidesDir = join(cwd, ".guides")
   mkdirSync(guidesDir, { recursive: true })
   const written = new Set<string>()
   const kept: string[] = []
 
-  for (const name of readdirSync(reference).sort()) {
-    if (name.startsWith(".")) {
-      continue
-    }
-    const root = join(reference, name)
-    if (!statSync(root).isDirectory()) {
-      continue
-    }
+  for (const { name, root } of sources) {
     for (const file of moduleFiles(name, root)) {
       const stem = basename(file).replace(/\.tsx?$/, "")
       const outName = name === "effect" ? `${stem}.md` : `${name}-${stem}.md`
@@ -121,7 +115,7 @@ export function writeGuides(cwd: string): GuideWrite {
   }
 
   if (written.size === 0 && kept.length === 0) {
-    throw new StackError("no modules under .reference")
+    throw new StackError("no modules in cached references")
   }
 
   const readme = join(guidesDir, "README.md")
